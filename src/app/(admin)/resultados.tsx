@@ -9,6 +9,7 @@ import {
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -33,10 +34,20 @@ type EquipoResultado = {
   evaluaciones: number;
 };
 
+type DetalleCriterio = {
+  id: number;
+  pregunta: string;
+  promedio: number;
+  maximo: number;
+};
+
 type ResultadoCategoria = {
+  idEquipo: number;
   categoria: string;
   equipo: string;
   promedio: number;
+  maximoCategoria: number;
+  criterios: DetalleCriterio[];
 };
 
 const ANCHO_TARJETA = 285;
@@ -112,23 +123,26 @@ const procesarResultados = (evaluaciones: any[]) => {
     puntuaciones: number[];
   }>();
 
+  // categoría -> equipo -> criterios evaluados
   const categoriasMap = new Map<string, Map<number, {
+    idEquipo: number;
     nombreEquipo: string;
-    puntuaciones: number[];
+    maximoCategoria: number;
+    criterios: Map<number, {
+      pregunta: string;
+      puntuaciones: number[];
+      maximos: number[];
+    }>;
   }>>();
 
   evaluaciones.forEach((evaluacion) => {
     const equipo = evaluacion?.equipo;
-
     if (!equipo) return;
 
     const idEquipo = obtenerIdEquipo(equipo);
-
     if (!idEquipo) return;
-
     const nombreEquipo = obtenerNombreEquipo(equipo);
 
-    // PROMEDIO GENERAL DEL EQUIPO
     const puntuacionGeneral = Number(
       evaluacion?.Puntuaje_determinado ??
       evaluacion?.Puntaje_determinado ??
@@ -137,100 +151,92 @@ const procesarResultados = (evaluaciones: any[]) => {
 
     if (Number.isFinite(puntuacionGeneral)) {
       if (!equiposMap.has(idEquipo)) {
-        equiposMap.set(idEquipo, {
-          id: idEquipo,
-          nombre: nombreEquipo,
-          puntuaciones: [],
-        });
+        equiposMap.set(idEquipo, { id: idEquipo, nombre: nombreEquipo, puntuaciones: [] });
       }
-
-      equiposMap.get(idEquipo)!.puntuaciones.push(
-        puntuacionGeneral
-      );
+      equiposMap.get(idEquipo)!.puntuaciones.push(puntuacionGeneral);
     }
 
-    // RESULTADOS POR CATEGORÍA
-    const preguntas = Array.isArray(evaluacion?.preguntas)
-      ? evaluacion.preguntas
-      : [];
-
-    const puntuacionesEvaluacion = new Map<string, number>();
-
+    const preguntas = Array.isArray(evaluacion?.preguntas) ? evaluacion.preguntas : [];
     preguntas.forEach((pregunta: any) => {
       const rubrica = pregunta?.rubrica;
       const categoria = rubrica?.categoria;
-
-      const nombreCategoria =
-        obtenerNombreCategoria(categoria);
-
+      const nombreCategoria = obtenerNombreCategoria(categoria);
       if (!nombreCategoria) return;
 
+      const idCategoria = numero(categoria?.Id_categoria ?? categoria?.id ?? nombreCategoria);
+      const claveCategoria = `${idCategoria}-${nombreCategoria}`;
+      const idRubrica = numero(rubrica?.Id_rubrica ?? pregunta?.Id_rubrica ?? pregunta?.Id_pregunta);
       const valor = numero(pregunta?.Valor ?? pregunta?.valor);
+      const maximo = numero(rubrica?.Valor_Max ?? rubrica?.valor_max);
+      const nombrePregunta = String(rubrica?.Pregunta ?? rubrica?.pregunta ?? 'Criterio sin nombre');
 
-      puntuacionesEvaluacion.set(
-        nombreCategoria,
-        (puntuacionesEvaluacion.get(nombreCategoria) ?? 0) + valor
-      );
-    });
-
-    // Se guarda el total de cada categoría por evaluación.
-    puntuacionesEvaluacion.forEach((total, nombreCategoria) => {
-      if (!categoriasMap.has(nombreCategoria)) {
-        categoriasMap.set(nombreCategoria, new Map());
-      }
-
-      const equiposCategoria = categoriasMap.get(nombreCategoria)!;
+      if (!categoriasMap.has(claveCategoria)) categoriasMap.set(claveCategoria, new Map());
+      const equiposCategoria = categoriasMap.get(claveCategoria)!;
 
       if (!equiposCategoria.has(idEquipo)) {
         equiposCategoria.set(idEquipo, {
+          idEquipo,
           nombreEquipo,
-          puntuaciones: [],
+          maximoCategoria: numero(categoria?.Puntuaje_Max ?? categoria?.Puntaje_Max),
+          criterios: new Map(),
         });
       }
 
-      equiposCategoria.get(idEquipo)!.puntuaciones.push(total);
+      const datosEquipo = equiposCategoria.get(idEquipo)!;
+      if (!datosEquipo.criterios.has(idRubrica)) {
+        datosEquipo.criterios.set(idRubrica, {
+          pregunta: nombrePregunta,
+          puntuaciones: [],
+          maximos: [],
+        });
+      }
+      const criterio = datosEquipo.criterios.get(idRubrica)!;
+      criterio.puntuaciones.push(valor);
+      if (maximo > 0) criterio.maximos.push(maximo);
     });
   });
 
-  const equipos: EquipoResultado[] = Array.from(
-    equiposMap.values()
-  ).map((equipo) => ({
-    id: equipo.id,
-    nombre: equipo.nombre,
-    promedio:
-      equipo.puntuaciones.reduce((a, b) => a + b, 0) /
-      equipo.puntuaciones.length,
-    evaluaciones: equipo.puntuaciones.length,
-  })).sort((a, b) => b.promedio - a.promedio);
+  const equipos: EquipoResultado[] = Array.from(equiposMap.values())
+    .map((equipo) => ({
+      id: equipo.id,
+      nombre: equipo.nombre,
+      promedio: equipo.puntuaciones.reduce((a, b) => a + b, 0) / equipo.puntuaciones.length,
+      evaluaciones: equipo.puntuaciones.length,
+    }))
+    .sort((a, b) => b.promedio - a.promedio);
 
   const resultadosCategoria: ResultadoCategoria[] = [];
-
-  categoriasMap.forEach((equiposCategoria, categoria) => {
+  categoriasMap.forEach((equiposCategoria) => {
     equiposCategoria.forEach((datos) => {
-      const promedio =
-        datos.puntuaciones.reduce((a, b) => a + b, 0) /
-        datos.puntuaciones.length;
+      const criterios: DetalleCriterio[] = Array.from(datos.criterios.entries()).map(([id, criterio]) => ({
+        id,
+        pregunta: criterio.pregunta,
+        promedio: criterio.puntuaciones.length
+          ? criterio.puntuaciones.reduce((a, b) => a + b, 0) / criterio.puntuaciones.length
+          : 0,
+        maximo: criterio.maximos.length
+          ? criterio.maximos.reduce((a, b) => a + b, 0) / criterio.maximos.length
+          : 0,
+      }));
 
+      const promedio = criterios.reduce((total, criterio) => total + criterio.promedio, 0);
       resultadosCategoria.push({
-        categoria,
+        idEquipo: datos.idEquipo,
+        categoria: Array.from(categoriasMap.entries()).find(([, equipos]) => equipos === equiposCategoria)?.[0].split('-').slice(1).join('-') ?? '',
         equipo: datos.nombreEquipo,
         promedio,
+        maximoCategoria: datos.maximoCategoria || criterios.reduce((total, criterio) => total + criterio.maximo, 0),
+        criterios,
       });
     });
   });
 
   resultadosCategoria.sort((a, b) => {
-    if (a.categoria !== b.categoria) {
-      return a.categoria.localeCompare(b.categoria);
-    }
-
+    if (a.categoria !== b.categoria) return a.categoria.localeCompare(b.categoria);
     return b.promedio - a.promedio;
   });
 
-  return {
-    equipos,
-    resultadosCategoria,
-  };
+  return { equipos, resultadosCategoria };
 };
 
 export default function ResultadosScreen() {
@@ -246,6 +252,7 @@ export default function ResultadosScreen() {
   const [cargando, setCargando] = useState(true);
   const [actualizando, setActualizando] = useState(false);
   const [indiceActivo, setIndiceActivo] = useState(0);
+  const [detalleSeleccionado, setDetalleSeleccionado] = useState<ResultadoCategoria | null>(null);
 
   const cargarResultados = useCallback(async () => {
     try {
@@ -565,6 +572,30 @@ export default function ResultadosScreen() {
                         : 'evaluaciones'}
                     </Text>
                   </View>
+
+                  {index < 3 && (
+                    <TouchableOpacity
+                      style={styles.detailButton}
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        const detalleEquipo = resultadosCategoria.find(
+                          (resultado) => resultado.idEquipo === equipo.id
+                        );
+
+                        if (detalleEquipo) {
+                          setDetalleSeleccionado(detalleEquipo);
+                        } else {
+                          Alert.alert(
+                            'Detalle no disponible',
+                            'Todavía no hay desglose de rúbrica para este equipo.'
+                          );
+                        }
+                      }}
+                    >
+                      <Ionicons name="eye-outline" size={14} color="#FFFFFF" />
+                      <Text style={styles.detailButtonText}>Ver detalle</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               ))}
             </ScrollView>
@@ -666,9 +697,11 @@ export default function ResultadosScreen() {
                       {item.equipo}
                     </Text>
 
-                    <Text style={styles.rankingScore}>
-                      {item.promedio.toFixed(2)}
-                    </Text>
+                    <View style={styles.rankingScoreContainer}>
+                      <Text style={styles.rankingScore}>
+                        {item.promedio.toFixed(2)}
+                      </Text>
+                    </View>
                   </View>
                 ))}
               </View>
@@ -678,6 +711,76 @@ export default function ResultadosScreen() {
 
         <View style={styles.bottomSpace} />
       </ScrollView>
+
+      <Modal
+        visible={detalleSeleccionado !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDetalleSeleccionado(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View style={styles.modalHeaderIcon}>
+                <Ionicons name="ribbon" size={23} color="#1769AA" />
+              </View>
+              <View style={styles.modalHeaderInfo}>
+                <Text style={styles.modalTitle}>Detalle de evaluación</Text>
+                <Text style={styles.modalSubtitle} numberOfLines={2}>
+                  {detalleSeleccionado?.categoria}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.modalClose}
+                onPress={() => setDetalleSeleccionado(null)}
+              >
+                <Ionicons name="close" size={22} color="#475569" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={styles.modalTeamName}>
+                {detalleSeleccionado?.equipo}
+              </Text>
+              <Text style={styles.modalSectionLabel}>CRITERIOS DE LA RÚBRICA</Text>
+
+              {detalleSeleccionado?.criterios.map((criterio, index) => (
+                <View key={`${criterio.id}-${index}`} style={styles.criterionRow}>
+                  <View style={styles.criterionInfo}>
+                    <Text style={styles.criterionNumber}>CRITERIO {index + 1}</Text>
+                    <Text style={styles.criterionName}>{criterio.pregunta}</Text>
+                  </View>
+                  <View style={styles.criterionScoreBox}>
+                    <Text style={styles.criterionScore}>
+                      {criterio.promedio.toFixed(2)}
+                    </Text>
+                    <Text style={styles.criterionMax}>
+                      {criterio.maximo > 0 ? `/ ${criterio.maximo.toFixed(2)}` : 'pts'}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+
+              {(!detalleSeleccionado?.criterios.length) && (
+                <Text style={styles.emptyText}>No hay criterios disponibles para esta categoría.</Text>
+              )}
+
+              <View style={styles.modalTotal}>
+                <View>
+                  <Text style={styles.modalTotalLabel}>PUNTAJE DE LA CATEGORÍA</Text>
+                  <Text style={styles.modalTotalHint}>Promedio de las evaluaciones recibidas</Text>
+                </View>
+                <Text style={styles.modalTotalValue}>
+                  {detalleSeleccionado?.promedio.toFixed(2)}
+                  {detalleSeleccionado?.maximoCategoria
+                    ? ` / ${detalleSeleccionado.maximoCategoria.toFixed(2)}`
+                    : ''}
+                </Text>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1041,7 +1144,6 @@ const styles = StyleSheet.create({
   },
 
   rankingScore: {
-    flex: 1,
     textAlign: 'right',
     fontSize: 15,
     fontWeight: '900',
@@ -1074,6 +1176,138 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 8,
   },
+
+  rankingScoreContainer: {
+    flex: 1.35,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  detailButton: {
+    marginTop: 12,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: '#1769AA',
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 9,
+  },
+  detailButtonText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(7, 24, 42, 0.62)',
+    justifyContent: 'center',
+    padding: 18,
+  },
+  modalCard: {
+    maxHeight: '85%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 20,
+    elevation: 12,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 18,
+  },
+  modalHeaderIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#E8F2FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 11,
+  },
+  modalHeaderInfo: { flex: 1 },
+  modalTitle: {
+    color: '#102F4D',
+    fontSize: 17,
+    fontWeight: '900',
+  },
+  modalSubtitle: {
+    color: '#64748B',
+    fontSize: 11,
+    marginTop: 3,
+  },
+  modalClose: {
+    width: 35,
+    height: 35,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalTeamName: {
+    color: '#1769AA',
+    fontSize: 16,
+    fontWeight: '900',
+    marginBottom: 18,
+  },
+  modalSectionLabel: {
+    color: '#8291A6',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1,
+    marginBottom: 9,
+  },
+  criterionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EDF1F6',
+    gap: 10,
+  },
+  criterionInfo: { flex: 1 },
+  criterionNumber: {
+    color: '#94A3B8',
+    fontSize: 9,
+    fontWeight: '900',
+    marginBottom: 4,
+  },
+  criterionName: {
+    color: '#334155',
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '700',
+  },
+  criterionScoreBox: { alignItems: 'flex-end', minWidth: 68 },
+  criterionScore: {
+    color: '#1769AA',
+    fontSize: 17,
+    fontWeight: '900',
+  },
+  criterionMax: { color: '#94A3B8', fontSize: 10, marginTop: 2 },
+  modalTotal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#EAF8F1',
+    borderRadius: 15,
+    padding: 15,
+    marginTop: 18,
+    marginBottom: 4,
+  },
+  modalTotalLabel: {
+    color: '#16845B',
+    fontSize: 10,
+    fontWeight: '900',
+  },
+  modalTotalHint: { color: '#648575', fontSize: 9, marginTop: 4 },
+  modalTotalValue: {
+    color: '#08784F',
+    fontSize: 19,
+    fontWeight: '900',
+  },     
 
   bottomSpace: {
     height: 25,
