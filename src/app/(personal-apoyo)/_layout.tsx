@@ -31,6 +31,12 @@ export default function PersonalApoyoLayout() {
           title: 'Diseño de Constancias',
         }}
       />
+      <Stack.Screen
+        name="asistencia"
+        options={{
+          title: 'Pase de Asistencia',
+        }}
+      />
     </Stack>
   );
 }

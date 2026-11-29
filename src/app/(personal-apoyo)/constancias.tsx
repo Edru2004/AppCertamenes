@@ -506,20 +506,35 @@ export default function EditorConstanciasScreen() {
         const respIntegrantes = await getIntegrantes().catch(() => []);
         const listaIntegrantes = extraerLista(respIntegrantes, 'integrantes');
 
-        const equiposEnriquecidos = listaEquipos.map((eq: any) => {
-          const idEq = Number(eq?.Id_equipo ?? eq?.id_equipo ?? eq?.id);
-          if (Array.isArray(eq?.integrantes) && eq.integrantes.length > 0) {
-            return eq;
-          }
-          const susIntegrantes = listaIntegrantes.filter(
-            (intg: any) =>
-              Number(intg?.Id_equipo ?? intg?.id_equipo) === idEq
-          );
-          return {
-            ...eq,
-            integrantes: susIntegrantes,
-          };
-        });
+        // Helper para validar si el integrante asistió
+        const tieneAsistencia = (intg: any): boolean => {
+          const val = intg?.Asistencia ?? intg?.asistencia ?? intg?.presente;
+          return val === 1 || val === '1' || val === true;
+        };
+
+        const equiposEnriquecidos = listaEquipos
+          .map((eq: any) => {
+            const idEq = Number(eq?.Id_equipo ?? eq?.id_equipo ?? eq?.id);
+
+            const todosSusIntegrantes =
+              Array.isArray(eq?.integrantes) && eq.integrantes.length > 0
+                ? eq.integrantes
+                : listaIntegrantes.filter(
+                    (intg: any) =>
+                      Number(intg?.Id_equipo ?? intg?.id_equipo) === idEq
+                  );
+
+            // Filtramos solo a quienes SÍ asistieron
+            const integrantesAsistentes =
+              todosSusIntegrantes.filter(tieneAsistencia);
+
+            return {
+              ...eq,
+              integrantes: integrantesAsistentes,
+            };
+          })
+          // Opcional: ocultar equipos donde ningún integrante asistió
+          .filter((eq: any) => eq.integrantes.length > 0);
 
         setEquipos(equiposEnriquecidos);
         setJurados(listaJurados);

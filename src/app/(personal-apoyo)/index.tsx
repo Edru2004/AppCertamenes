@@ -155,12 +155,7 @@ const cerrarSesion = async () => {
         <TouchableOpacity
           style={styles.cardAccion}
           activeOpacity={0.85}
-          onPress={() =>
-            Alert.alert(
-              'Asistencia de Equipos',
-              'Módulo listo para registrar llegada y validación de equipos.'
-            )
-          }
+          onPress={() => router.push('/(personal-apoyo)/asistencia' as any)}
         >
           <View style={[styles.iconoCard, { backgroundColor: '#ECFCCB' }]}>
             <Ionicons name="checkmark-done-circle-outline" size={26} color="#65A30D" />
