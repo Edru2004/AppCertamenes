@@ -18,7 +18,10 @@ import {
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
+import * as FileSystem from 'expo-file-system/legacy';
 import { useRouter } from 'expo-router';
+import * as Sharing from 'expo-sharing';
+import * as XLSX from 'xlsx-js-style';
 
 import {
   getEvaluaciones,
@@ -362,6 +365,125 @@ export default function ResultadosScreen() {
     new Set(resultadosCategoria.map((item) => item.categoria))
   );
 
+  const exportarExcel = async () => {
+    try {
+      if (resultadosCategoria.length === 0) {
+        Alert.alert(
+          'Sin resultados',
+          'No hay resultados para exportar todavía.'
+        );
+        return;
+      }
+
+      if (!(await Sharing.isAvailableAsync())) {
+        Alert.alert(
+          'No disponible',
+          'La opción para compartir archivos no está disponible en este dispositivo.'
+        );
+        return;
+      }
+
+      // Cada fila representa el resultado de un equipo en una categoría.
+      // Puntos = puntaje promedio de esa categoría.
+      // Promedio = promedio general del equipo.
+      const filas = resultadosCategoria.map((resultado) => {
+        const equipo = equipos.find(
+          (item) => item.id === resultado.idEquipo
+        );
+
+        return {
+          'Categoría': resultado.categoria,
+          'Nombre del equipo': resultado.equipo,
+          'Puntos': Number(resultado.promedio.toFixed(2)),
+          'Promedio': Number((equipo?.promedio ?? 0).toFixed(2)),
+        };
+      });
+
+      const encabezados = [
+        'Categoría',
+        'Nombre del equipo',
+        'Puntos',
+        'Promedio',
+      ];
+
+      const hoja = XLSX.utils.json_to_sheet(filas, {
+        header: encabezados,
+      });
+
+      // Agregar bordes a todas las celdas para que Excel muestre
+      // la información como una tabla con líneas visibles.
+      const rango = XLSX.utils.decode_range(hoja['!ref'] ?? 'A1:D1');
+
+      for (let fila = rango.s.r; fila <= rango.e.r; fila += 1) {
+        for (let columna = rango.s.c; columna <= rango.e.c; columna += 1) {
+          const direccion = XLSX.utils.encode_cell({
+            r: fila,
+            c: columna,
+          });
+
+          if (!hoja[direccion]) {
+            hoja[direccion] = { t: 's', v: '' };
+          }
+
+          hoja[direccion].s = {
+            border: {
+              top: { style: 'thin', color: { rgb: '808080' } },
+              bottom: { style: 'thin', color: { rgb: '808080' } },
+              left: { style: 'thin', color: { rgb: '808080' } },
+              right: { style: 'thin', color: { rgb: '808080' } },
+            },
+            alignment: {
+              vertical: 'center',
+              horizontal: fila === 0 ? 'center' : 'left',
+            },
+            ...(fila === 0
+              ? {
+                  font: { bold: true },
+                }
+              : {}),
+          };
+        }
+      }
+
+      hoja['!cols'] = [
+        { wch: 25 },
+        { wch: 32 },
+        { wch: 14 },
+        { wch: 14 },
+      ];
+      hoja['!autofilter'] = { ref: hoja['!ref'] };
+      hoja['!freeze'] = { xSplit: 0, ySplit: 1 };
+
+      const libro = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(libro, hoja, 'Resultados');
+
+      const contenidoBase64 = XLSX.write(libro, {
+        type: 'base64',
+        bookType: 'xlsx',
+      });
+
+      const nombreArchivo = `resultados_${modalidad ?? 'certamen'}_${Date.now()}.xlsx`;
+      const rutaArchivo = `${FileSystem.cacheDirectory}${nombreArchivo}`;
+
+      await FileSystem.writeAsStringAsync(rutaArchivo, contenidoBase64, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+
+      await Sharing.shareAsync(rutaArchivo, {
+        mimeType:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        dialogTitle: 'Exportar resultados a Excel',
+        UTI: 'com.microsoft.excel.xlsx',
+      });
+    } catch (error: any) {
+      console.error('Error al exportar resultados a Excel:', error);
+      Alert.alert(
+        'Error al exportar',
+        error?.message ?? 'No se pudo generar el archivo de Excel.'
+      );
+    }
+  };
+
   const obtenerMedalla = (posicion: number) => {
     if (posicion === 0) return '🥇';
     if (posicion === 1) return '🥈';
@@ -613,6 +735,15 @@ export default function ResultadosScreen() {
             </View>
           </>
         )}
+
+        <TouchableOpacity
+          style={styles.exportButton}
+          activeOpacity={0.85}
+          onPress={exportarExcel}
+        >
+          <Ionicons name="download-outline" size={19} color="#FFFFFF" />
+          <Text style={styles.exportButtonText}>Exportar resultados a Excel</Text>
+        </TouchableOpacity>
 
         {/* RANKING POR CATEGORÍA */}
         <View style={styles.rankingHeader}>
@@ -1183,6 +1314,23 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
+  exportButton: {
+    backgroundColor: '#047857',
+    borderRadius: 12,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 9,
+    marginTop: 8,
+    marginBottom: 18,
+  },
+  exportButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
   detailButton: {
     marginTop: 12,
     alignSelf: 'flex-start',
@@ -1307,7 +1455,7 @@ const styles = StyleSheet.create({
     color: '#08784F',
     fontSize: 19,
     fontWeight: '900',
-  },     
+  },
 
   bottomSpace: {
     height: 25,
