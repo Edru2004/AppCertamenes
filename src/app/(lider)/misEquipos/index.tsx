@@ -20,7 +20,6 @@ const extraerLista = (r: any): any[] =>
 const idCertamenDe = (x: any) => Number(x?.Id_certamen ?? x?.Id_Certamen ?? x?.id_certamen ?? x?.idCertamen ?? x?.id);
 const idEquipoDe = (x: any) => Number(x?.Id_equipo ?? x?.id_equipo ?? x?.id);
 const nombreEquipo = (e: any) => String(e?.Nombre ?? e?.nombre ?? `Equipo #${idEquipoDe(e)}`);
-const nombreCertamen = (e: any) => String(e?.Nombre_certamen ?? e?.certamen?.Nombre ?? e?.certamen?.nombre ?? `Certamen #${e?.Id_certamen ?? '?'}`);
 const estadoInicial = { visible: false, titulo: '', mensaje: '', exito: false };
 
 export default function EquiposIndexScreen() {
@@ -73,6 +72,9 @@ export default function EquiposIndexScreen() {
   );
 
   const certamenActual = certamenes.find((x) => idCertamenDe(x) === Number(idCertamenSel)) ?? null;
+  const esInnovaActual = ['INNOVATEC', 'INNOVATECNM'].includes(
+    String(certamenActual?.Tipo ?? certamenActual?.tipo ?? '').toUpperCase()
+  );
 
   const seleccionarCertamen = (id: number) => {
     idCertamenRef.current = id;
@@ -98,7 +100,7 @@ export default function EquiposIndexScreen() {
         nombreEquipo(eq),
         eq.desafio?.Nombre,
         eq.categoria_certamen?.Nombre ?? eq.categoriaCertamen?.Nombre,
-        eq.sala?.Nombre,
+        eq.sala?.Nombre ?? eq.sala?.nombre,
         eq.lider?.Nombre,
       ]
         .map((v) => String(v ?? '').toLowerCase())
@@ -157,7 +159,7 @@ export default function EquiposIndexScreen() {
           >
             <View style={styles.certamenIconBox}>
               <Ionicons
-                name={['INNOVATEC', 'INNOVATECNM'].includes(String(certamenActual.Tipo ?? certamenActual.tipo ?? '').toUpperCase()) ? 'bulb-outline' : 'trophy-outline'}
+                name={esInnovaActual ? 'bulb-outline' : 'trophy-outline'}
                 size={27}
                 color="#0369a1"
               />
@@ -167,7 +169,7 @@ export default function EquiposIndexScreen() {
                 {certamenActual.Nombre ?? certamenActual.nombre ?? 'Certamen'}
               </Text>
               <Text style={styles.certamenSeleccionadoTipo}>
-                {['INNOVATEC', 'INNOVATECNM'].includes(String(certamenActual.Tipo ?? certamenActual.tipo ?? '').toUpperCase()) ? 'InnovaTecNM' : (certamenActual.Tipo ?? certamenActual.tipo ?? 'Rally')}
+                {esInnovaActual ? 'InnovaTecNM' : (certamenActual.Tipo ?? certamenActual.tipo ?? 'Rally')}
               </Text>
               <Text style={styles.certamenAyuda}>Toca para cambiar de certamen</Text>
             </View>
@@ -218,6 +220,7 @@ export default function EquiposIndexScreen() {
           equiposFiltrados.map((eq, idx) => {
             const numIntegrantes = Array.isArray(eq.integrantes) ? eq.integrantes.length : 0;
             const categoriaNombre = (eq.categoria_certamen?.Nombre ?? eq.categoriaCertamen?.Nombre) || 'Sin categoría';
+            const salaNombre = eq.sala?.Nombre ?? eq.sala?.nombre ?? eq.Nombre_sala ?? null;
 
             return (
               <View key={idEquipoDe(eq) || `equipo-${idx}`} style={styles.card}>
@@ -242,13 +245,11 @@ export default function EquiposIndexScreen() {
                     <Ionicons name="ribbon-outline" size={14} color="#002b45" />  Categoría: {categoriaNombre}
                   </Text>
                   <Text style={styles.infoText}>
-                    <Ionicons name="trophy-outline" size={14} color="#002b45" />  Certamen: {nombreCertamen(eq)}
-                  </Text>
-                  {eq.sala ? (
-                    <Text style={styles.infoText}>
-                      <Ionicons name="business-outline" size={14} color="#002b45" />  Sala: {eq.sala?.Nombre}
+                    <Ionicons name="business-outline" size={14} color="#002b45" />  Sala asignada:{' '}
+                    <Text style={salaNombre ? styles.salaAsignadaText : styles.sinSalaText}>
+                      {salaNombre || 'Sin sala asignada'}
                     </Text>
-                  ) : null}
+                  </Text>
                 </View>
 
                 <View style={styles.actions}>
@@ -407,6 +408,8 @@ const styles = StyleSheet.create({
   statusText: { fontSize: 10, fontWeight: '800', color: '#166534' },
   infoBox: { backgroundColor: '#f8fafc', borderRadius: 9, padding: 10, marginTop: 11, gap: 5 },
   infoText: { fontSize: 12, color: '#475569' },
+  salaAsignadaText: { fontWeight: '700', color: '#0369a1' },
+  sinSalaText: { fontStyle: 'italic', color: '#94a3b8' },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 12 },
   editButton: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#0284c7', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 7 },
   deleteButton: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#dc2626', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 7 },

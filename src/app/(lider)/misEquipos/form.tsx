@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -23,7 +23,6 @@ import {
   getCategCertamenes,
   getCertamenes,
   getDesafios,
-  getSalas,
 } from '../../../services/api';
 
 const extraerLista = (r: any): any[] =>
@@ -33,7 +32,6 @@ const primerValor = (valor: any) => (Array.isArray(valor) ? valor[0] : valor);
 const idCertamenDe = (x: any) => Number(x?.Id_certamen ?? x?.Id_Certamen ?? x?.id_certamen ?? x?.idCertamen ?? x?.id);
 const idDesafioDe = (x: any) => Number(x?.Id_desafio ?? x?.id_desafio ?? x?.id);
 const idCategoriaDe = (x: any) => Number(x?.Id_categCertamen ?? x?.id_categCertamen ?? x?.id);
-const idSalaDe = (x: any) => Number(x?.Id_sala ?? x?.id_sala ?? x?.id);
 
 const estadoInicial = { visible: false, titulo: '', mensaje: '', exito: false };
 
@@ -47,9 +45,6 @@ const crearIntegranteVacio = (rol = 'Participante'): IntegranteState => ({
   Semestre: '',
 });
 
-// ======================================================
-// CATÁLOGOS PARA LISTAS DESPLEGABLES
-// ======================================================
 const OPCIONES_SEXO = [
   { label: 'Femenino', value: 'F' },
   { label: 'Masculino', value: 'M' },
@@ -71,7 +66,7 @@ interface IntegranteState {
   Nombre: string;
   Carrera: string;
   Rol: string;
-  Sexo: string; // Guardará 'F' o 'M'
+  Sexo: string;
   Correo: string;
   Semestre: string;
 }
@@ -88,7 +83,6 @@ export default function EquipoFormScreen() {
   const equipoParam = primerValor(params.equipoEditar);
   const idCertamenParam = primerValor(params.idCertamen);
 
-  // Control del Flujo en 2 Pasos (1: Datos Equipo, 2: Integrantes)
   const [paso, setPaso] = useState<1 | 2>(1);
 
   const [idEquipo, setIdEquipo] = useState<number | null>(null);
@@ -98,20 +92,16 @@ export default function EquipoFormScreen() {
   const [reporteExistente, setReporteExistente] = useState('');
   const [eliminarReporteActual, setEliminarReporteActual] = useState(false);
 
-  // Catálogos Máster
   const [certamenes, setCertamenes] = useState<any[]>([]);
   const [todosLosDesafios, setTodosLosDesafios] = useState<any[]>([]);
   const [todasLasCategorias, setTodasLasCategorias] = useState<any[]>([]);
 
-  // Listas filtradas
   const [desafios, setDesafios] = useState<any[]>([]);
   const [categorias, setCategorias] = useState<any[]>([]);
-  const [salas, setSalas] = useState<any[]>([]);
 
   const [idCertamen, setIdCertamen] = useState<number | null>(idCertamenParam ? Number(idCertamenParam) : null);
   const [idDesafio, setIdDesafio] = useState<number | null>(null);
   const [idCategCertamen, setIdCategCertamen] = useState<number | null>(null);
-  const [idSala, setIdSala] = useState<number | null>(null);
   const [idLider, setIdLider] = useState<number | null>(null);
 
   const [integrantes, setIntegrantes] = useState<IntegranteState[]>([
@@ -120,9 +110,7 @@ export default function EquipoFormScreen() {
 
   const [selectorDesafio, setSelectorDesafio] = useState(false);
   const [selectorCategoria, setSelectorCategoria] = useState(false);
-  const [selectorSala, setSelectorSala] = useState(false);
 
-  // Estados para modales desplegables de Integrantes (guardan el índice del integrante)
   const [indiceSelectorCarrera, setIndiceSelectorCarrera] = useState<number | null>(null);
   const [indiceSelectorSexo, setIndiceSelectorSexo] = useState<number | null>(null);
 
@@ -138,7 +126,6 @@ export default function EquipoFormScreen() {
 
   const desafioSeleccionado = desafios.find((d) => idDesafioDe(d) === Number(idDesafio)) ?? null;
   const categoriaSeleccionada = categorias.find((c) => idCategoriaDe(c) === Number(idCategCertamen)) ?? null;
-  const salaSeleccionada = salas.find((s) => idSalaDe(s) === Number(idSala)) ?? null;
 
   const mostrarResultado = (titulo: string, mensaje: string, exito = false) =>
     setResultado({ visible: true, titulo, mensaje, exito });
@@ -164,7 +151,6 @@ export default function EquipoFormScreen() {
     }
   };
 
-  // Función para limpiar todos los campos a su estado inicial
   const resetearFormulario = useCallback(() => {
     setPaso(1);
     setIdEquipo(null);
@@ -175,13 +161,11 @@ export default function EquipoFormScreen() {
     setEliminarReporteActual(false);
     setIdDesafio(null);
     setIdCategCertamen(null);
-    setIdSala(null);
     setIntegrantes([crearIntegranteVacio('Participante')]);
     setIndiceSelectorCarrera(null);
     setIndiceSelectorSexo(null);
   }, []);
 
-  // Se ejecuta cada vez que entras a esta pantalla
   useFocusEffect(
     useCallback(() => {
       let activo = true;
@@ -229,7 +213,6 @@ export default function EquipoFormScreen() {
             setEliminarReporteActual(false);
             setIdDesafio(Number(original.Id_desafio) || null);
             setIdCategCertamen(Number(original.Id_categCertamen) || null);
-            setIdSala(original.Id_sala ? Number(original.Id_sala) : null);
             setIdLider(Number(original.Id_lider) || null);
 
             const listaIntegrantes = original.integrantes ?? original.integrante ?? [];
@@ -280,44 +263,24 @@ export default function EquipoFormScreen() {
     }, [equipoParam, idCertamenParam, resetearFormulario])
   );
 
-  useEffect(() => {
-    let activo = true;
-    const cargarSalasCertamen = async () => {
-      if (!idCertamen || !esCertamenInnova) {
-        setSalas([]);
-        setIdSala(null);
-        return;
-      }
-      try {
-        const resp = await getSalas(idCertamen);
-        if (activo) {
-          const lista = extraerLista(resp);
-          setSalas(lista.filter((s) => idCertamenDe(s) === Number(idCertamen)));
-        }
-      } catch {
-        if (activo) setSalas([]);
-      }
-    };
-    void cargarSalasCertamen();
-    return () => {
-      activo = false;
-    };
-  }, [idCertamen, esCertamenInnova]);
-
   const seleccionarCertamen = (id: number) => {
+    const certObj = certamenes.find((c) => idCertamenDe(c) === Number(id));
+    const esInnovaNuevo = ['INNOVATEC', 'INNOVATECNM'].includes(
+      String(certObj?.Tipo ?? certObj?.tipo ?? '').toUpperCase()
+    );
+
     setIdCertamen(id);
     setIdDesafio(null);
     setIdCategCertamen(null);
-    setIdSala(null);
+    if (esInnovaNuevo) {
+      setVideo('');
+    }
     setDesafios(todosLosDesafios.filter((d) => idCertamenDe(d) === Number(id)));
     setCategorias(todasLasCategorias.filter((c) => idCertamenDe(c) === Number(id)));
   };
 
   const agregarIntegrante = () => {
-    setIntegrantes([
-      ...integrantes,
-      crearIntegranteVacio('Integrante'),
-    ]);
+    setIntegrantes([...integrantes, crearIntegranteVacio('Integrante')]);
   };
 
   const eliminarIntegrante = (idx: number) => {
@@ -395,10 +358,8 @@ export default function EquipoFormScreen() {
       formData.append('Id_desafio', String(Number(idDesafio)));
       formData.append('Id_categCertamen', String(Number(idCategCertamen)));
 
-      if (esCertamenInnova && idSala) {
-        formData.append('Id_sala', String(Number(idSala)));
-      }
-      if (video.trim()) {
+      // Solo enviar Video si NO es certamen InnovaTecNM
+      if (!esCertamenInnova && video.trim()) {
         formData.append('Video', video.trim());
       }
 
@@ -484,7 +445,6 @@ export default function EquipoFormScreen() {
           </View>
           <Text style={styles.title}>{idEquipo ? 'Editar equipo' : 'Registro de nuevo equipo'}</Text>
 
-          {/* Indicador de pasos */}
           <View style={styles.stepperContainer}>
             <View style={[styles.stepBadge, paso === 1 && styles.stepBadgeActive]}>
               <Text style={[styles.stepText, paso === 1 && styles.stepTextActive]}>1. Datos del Equipo</Text>
@@ -495,7 +455,6 @@ export default function EquipoFormScreen() {
             </View>
           </View>
 
-          {/* ---------------- PASO 1: DATOS DEL EQUIPO ---------------- */}
           {paso === 1 && (
             <View>
               <Text style={styles.sectionTitle}>1. Selecciona el certamen</Text>
@@ -539,8 +498,13 @@ export default function EquipoFormScreen() {
                 <Ionicons name="chevron-down" size={19} color="#64748b" />
               </TouchableOpacity>
 
-              <Text style={styles.label}>Enlace al video (opcional)</Text>
-              <TextInput style={styles.input} placeholder="https://youtube.com/..." placeholderTextColor="#94a3b8" value={video} onChangeText={setVideo} />
+              {/* EL VIDEO SOLO SE PIDE SI NO ES INNOVATECNM */}
+              {!esCertamenInnova && (
+                <>
+                  <Text style={styles.label}>Enlace al video (opcional)</Text>
+                  <TextInput style={styles.input} placeholder="https://youtube.com/..." placeholderTextColor="#94a3b8" value={video} onChangeText={setVideo} />
+                </>
+              )}
 
               <Text style={styles.label}>Reporte del proyecto en PDF (opcional)</Text>
               <TouchableOpacity style={styles.selector} onPress={seleccionarPdf} activeOpacity={0.7}>
@@ -588,7 +552,6 @@ export default function EquipoFormScreen() {
             </View>
           )}
 
-          {/* ---------------- PASO 2: INTEGRANTES DEL EQUIPO ---------------- */}
           {paso === 2 && (
             <View>
               <View style={styles.rowHeader}>
@@ -627,7 +590,6 @@ export default function EquipoFormScreen() {
                     </View>
                   </View>
 
-                  {/* LISTA DESPLEGABLE PARA CARRERA */}
                   <Text style={styles.labelSub}>Carrera</Text>
                   <TouchableOpacity
                     style={styles.selectorSub}
@@ -650,7 +612,6 @@ export default function EquipoFormScreen() {
                   <Text style={styles.labelSub}>Correo electrónico</Text>
                   <TextInput style={styles.inputSub} placeholder="ejemplo@itssmt.edu.mx" keyboardType="email-address" placeholderTextColor="#94a3b8" value={ing.Correo} onChangeText={(t) => actualizarIntegrante(idx, 'Correo', t)} />
 
-                  {/* LISTA DESPLEGABLE PARA SEXO */}
                   <Text style={styles.labelSub}>Sexo *</Text>
                   <TouchableOpacity
                     style={styles.selectorSub}
@@ -687,47 +648,32 @@ export default function EquipoFormScreen() {
           )}
         </ScrollView>
 
-        {/* MODAL CENTRADO ESTILO TARJETA PARA CARRERA */}
+        {/* MODAL CARRERA */}
         <Modal
           visible={indiceSelectorCarrera !== null}
           transparent
           animationType="fade"
           onRequestClose={() => setIndiceSelectorCarrera(null)}
         >
-          <Pressable
-            style={styles.backdrop}
-            onPress={() => setIndiceSelectorCarrera(null)}
-          >
-            <Pressable
-              style={styles.floatingCard}
-              onPress={(e) => e.stopPropagation()}
-            >
+          <Pressable style={styles.backdrop} onPress={() => setIndiceSelectorCarrera(null)}>
+            <Pressable style={styles.floatingCard} onPress={(e) => e.stopPropagation()}>
               <View style={styles.floatingHeader}>
                 <Text style={styles.floatingTitle}>Selecciona la carrera</Text>
-                <TouchableOpacity
-                  onPress={() => setIndiceSelectorCarrera(null)}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                >
+                <TouchableOpacity onPress={() => setIndiceSelectorCarrera(null)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                   <Ionicons name="close" size={24} color="#0f172a" />
                 </TouchableOpacity>
               </View>
 
               <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
                 {OPCIONES_CARRERA.map((opcion, index) => {
-                  const valorActual =
-                    indiceSelectorCarrera !== null
-                      ? integrantes[indiceSelectorCarrera]?.Carrera
-                      : '';
+                  const valorActual = indiceSelectorCarrera !== null ? integrantes[indiceSelectorCarrera]?.Carrera : '';
                   const seleccionado = valorActual === opcion.value;
                   const esUltimo = index === OPCIONES_CARRERA.length - 1;
 
                   return (
                     <TouchableOpacity
                       key={opcion.value}
-                      style={[
-                        styles.floatingOption,
-                        !esUltimo && styles.floatingOptionBorder,
-                      ]}
+                      style={[styles.floatingOption, !esUltimo && styles.floatingOptionBorder]}
                       onPress={() => {
                         if (indiceSelectorCarrera !== null) {
                           actualizarIntegrante(indiceSelectorCarrera, 'Carrera', opcion.value);
@@ -736,12 +682,7 @@ export default function EquipoFormScreen() {
                       }}
                       activeOpacity={0.6}
                     >
-                      <Text
-                        style={[
-                          styles.floatingOptionText,
-                          seleccionado && styles.floatingOptionTextSelected,
-                        ]}
-                      >
+                      <Text style={[styles.floatingOptionText, seleccionado && styles.floatingOptionTextSelected]}>
                         {opcion.label}
                       </Text>
                       <Ionicons
@@ -757,47 +698,32 @@ export default function EquipoFormScreen() {
           </Pressable>
         </Modal>
 
-        {/* MODAL CENTRADO ESTILO TARJETA PARA SEXO */}
+        {/* MODAL SEXO */}
         <Modal
           visible={indiceSelectorSexo !== null}
           transparent
           animationType="fade"
           onRequestClose={() => setIndiceSelectorSexo(null)}
         >
-          <Pressable
-            style={styles.backdrop}
-            onPress={() => setIndiceSelectorSexo(null)}
-          >
-            <Pressable
-              style={styles.floatingCard}
-              onPress={(e) => e.stopPropagation()}
-            >
+          <Pressable style={styles.backdrop} onPress={() => setIndiceSelectorSexo(null)}>
+            <Pressable style={styles.floatingCard} onPress={(e) => e.stopPropagation()}>
               <View style={styles.floatingHeader}>
                 <Text style={styles.floatingTitle}>Selecciona el sexo</Text>
-                <TouchableOpacity
-                  onPress={() => setIndiceSelectorSexo(null)}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                >
+                <TouchableOpacity onPress={() => setIndiceSelectorSexo(null)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                   <Ionicons name="close" size={24} color="#0f172a" />
                 </TouchableOpacity>
               </View>
 
               <View>
                 {OPCIONES_SEXO.map((opcion, index) => {
-                  const valorActual =
-                    indiceSelectorSexo !== null
-                      ? integrantes[indiceSelectorSexo]?.Sexo
-                      : 'F';
+                  const valorActual = indiceSelectorSexo !== null ? integrantes[indiceSelectorSexo]?.Sexo : 'F';
                   const seleccionado = valorActual === opcion.value;
                   const esUltimo = index === OPCIONES_SEXO.length - 1;
 
                   return (
                     <TouchableOpacity
                       key={opcion.value}
-                      style={[
-                        styles.floatingOption,
-                        !esUltimo && styles.floatingOptionBorder,
-                      ]}
+                      style={[styles.floatingOption, !esUltimo && styles.floatingOptionBorder]}
                       onPress={() => {
                         if (indiceSelectorSexo !== null) {
                           actualizarIntegrante(indiceSelectorSexo, 'Sexo', opcion.value);
@@ -806,12 +732,7 @@ export default function EquipoFormScreen() {
                       }}
                       activeOpacity={0.6}
                     >
-                      <Text
-                        style={[
-                          styles.floatingOptionText,
-                          seleccionado && styles.floatingOptionTextSelected,
-                        ]}
-                      >
+                      <Text style={[styles.floatingOptionText, seleccionado && styles.floatingOptionTextSelected]}>
                         {opcion.label}
                       </Text>
                       <Ionicons
@@ -827,7 +748,7 @@ export default function EquipoFormScreen() {
           </Pressable>
         </Modal>
 
-        {/* MODALES SELECTORES PASO 1 */}
+        {/* MODAL DESAFÍO */}
         <Modal visible={selectorDesafio} transparent animationType="fade" onRequestClose={() => setSelectorDesafio(false)}>
           <View style={styles.backdrop}>
             <View style={styles.modalCard}>
@@ -847,6 +768,7 @@ export default function EquipoFormScreen() {
           </View>
         </Modal>
 
+        {/* MODAL CATEGORÍA */}
         <Modal visible={selectorCategoria} transparent animationType="fade" onRequestClose={() => setSelectorCategoria(false)}>
           <View style={styles.backdrop}>
             <View style={styles.modalCard}>
@@ -866,30 +788,7 @@ export default function EquipoFormScreen() {
           </View>
         </Modal>
 
-        <Modal visible={selectorSala} transparent animationType="fade" onRequestClose={() => setSelectorSala(false)}>
-          <View style={styles.backdrop}>
-            <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>Seleccionar sala</Text>
-              <ScrollView style={{ maxHeight: 320 }}>
-                <TouchableOpacity style={styles.option} onPress={() => { setIdSala(null); setSelectorSala(false); }}>
-                  <Ionicons name="close-circle-outline" size={18} color="#64748b" />
-                  <Text style={styles.optionTitle}>Sin sala asignada</Text>
-                </TouchableOpacity>
-                {salas.map((s) => (
-                  <TouchableOpacity key={idSalaDe(s)} style={styles.option} onPress={() => { setIdSala(idSalaDe(s)); setSelectorSala(false); }}>
-                    <Ionicons name="business-outline" size={18} color="#0369a1" />
-                    <Text style={styles.optionTitle}>{s.Nombre ?? s.nombre}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-              <TouchableOpacity style={styles.cancelButton} onPress={() => setSelectorSala(false)}>
-                <Text style={styles.cancelText}>Cerrar</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
-
-        {/* MODAL DE CONFIRMACIÓN (2 BOTONES EN FILA) */}
+        {/* MODAL CONFIRMACIÓN */}
         <Modal visible={confirmarVisible} transparent animationType="fade" onRequestClose={() => setConfirmarVisible(false)}>
           <View style={styles.backdrop}>
             <View style={styles.modalCard}>
@@ -908,7 +807,7 @@ export default function EquipoFormScreen() {
           </View>
         </Modal>
 
-        {/* MODAL DE RESULTADO CON BOTÓN ACEPTAR COMPLETO */}
+        {/* MODAL RESULTADO */}
         <Modal visible={resultado.visible} transparent animationType="fade" onRequestClose={cerrarResultado}>
           <View style={styles.backdrop}>
             <View style={styles.modalCard}>
@@ -954,8 +853,6 @@ const styles = StyleSheet.create({
   input: { minHeight: 44, borderRadius: 9, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 9, color: '#0f172a' },
   btnQuitarPdf: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-end', marginTop: 6 },
   btnQuitarPdfText: { color: '#dc2626', fontSize: 12, fontWeight: '700' },
-  infoBox: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: '#fffbeb', borderColor: '#fde68a', borderWidth: 1, padding: 11, borderRadius: 9, marginTop: 12 },
-  infoText: { flex: 1, color: '#92400e', fontSize: 12, lineHeight: 17 },
   rowHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, marginBottom: 8 },
   btnAdd: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   btnAddText: { color: '#86a327', fontWeight: '800', fontSize: 13 },
@@ -964,22 +861,8 @@ const styles = StyleSheet.create({
   cardTitleIntegrante: { fontSize: 14, fontWeight: '800', color: '#0369a1' },
   labelSub: { fontSize: 11, color: '#475569', fontWeight: '700', marginTop: 6, marginBottom: 2 },
   inputSub: { minHeight: 38, borderRadius: 7, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#f8fafc', paddingHorizontal: 10, fontSize: 13, color: '#0f172a' },
-  selectorSub: {
-    minHeight: 40,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    backgroundColor: '#f8fafc',
-    paddingHorizontal: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  selectorSubText: {
-    flex: 1,
-    fontSize: 13,
-    color: '#0f172a',
-  },
+  selectorSub: { minHeight: 40, borderRadius: 7, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#f8fafc', paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  selectorSubText: { flex: 1, fontSize: 13, color: '#0f172a' },
   saveButton: { marginTop: 24, minHeight: 49, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, borderRadius: 10, backgroundColor: '#002b45' },
   saveText: { color: '#fff', fontSize: 15, fontWeight: '800' },
   btnVolver: { minHeight: 49, paddingHorizontal: 16, borderRadius: 10, borderWidth: 1, borderColor: '#cbd5e1', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#fff' },
@@ -995,76 +878,15 @@ const styles = StyleSheet.create({
   option: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, borderBottomColor: '#e2e8f0', borderBottomWidth: 1 },
   optionTitle: { color: '#0f172a', fontSize: 13, fontWeight: '700' },
   modalActions: { flexDirection: 'row', gap: 10 },
-  cancelButton: {
-    minHeight: 46,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 6,
-    flex: 1,
-  },
+  cancelButton: { minHeight: 46, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: '#cbd5e1', alignItems: 'center', justifyContent: 'center', marginTop: 6, flex: 1 },
   cancelText: { color: '#334155', fontWeight: '700', fontSize: 14 },
-  confirmButton: {
-    minHeight: 46,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    backgroundColor: '#002b45',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 6,
-    width: '100%',
-  },
+  confirmButton: { minHeight: 46, paddingHorizontal: 14, borderRadius: 10, backgroundColor: '#002b45', alignItems: 'center', justifyContent: 'center', marginTop: 6, width: '100%' },
   confirmText: { color: '#fff', fontWeight: '800', fontSize: 14 },
-
-  // Estilos del modal centrado estilo tarjeta flotante (Carrera y Sexo)
-  floatingCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
-    shadowRadius: 16,
-    elevation: 10,
-  },
-  floatingHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-  },
-  floatingTitle: {
-    color: '#0f172a',
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  floatingOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 16,
-    paddingHorizontal: 4,
-    gap: 12,
-  },
-  floatingOptionBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  floatingOptionText: {
-    flex: 1,
-    color: '#0f172a',
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  floatingOptionTextSelected: {
-    color: '#0369a1',
-    fontWeight: '800',
-  },
+  floatingCard: { backgroundColor: '#FFFFFF', borderRadius: 20, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 10, shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 16, elevation: 10 },
+  floatingHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
+  floatingTitle: { color: '#0f172a', fontSize: 18, fontWeight: '800' },
+  floatingOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16, paddingHorizontal: 4, gap: 12 },
+  floatingOptionBorder: { borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  floatingOptionText: { flex: 1, color: '#0f172a', fontSize: 15, fontWeight: '500' },
+  floatingOptionTextSelected: { color: '#0369a1', fontWeight: '800' },
 });
