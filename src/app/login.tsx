@@ -156,9 +156,12 @@ export default function LoginScreen() {
           <View style={styles.logoCircle}>
             <Ionicons name="trophy" size={42} color="#002b45" />
           </View>
-          <Text style={styles.title}>AppCertámenes</Text>
-          <Text style={styles.subtitle}>Instituto Tecnológico Superior de San Martín Texmelucan</Text>
-        </View>
+          <Text style={styles.title}>EvaluaTec</Text>
+          <Text style={styles.subtitle}>GESTIÓN DE CERTÁMENES ACADÉMICOS</Text>
+          <Text style={styles.subtitle}>Evaluar · Innovar · Competir</Text>
+ 
+ </View>
+ 
 
         {/* Tarjeta del Formulario */}
         <View style={styles.card}>

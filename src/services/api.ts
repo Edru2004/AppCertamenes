@@ -146,9 +146,9 @@ const peticion = async (
             new Error(
               String(
                 errores ||
-                  resJson?.message ||
-                  resJson?.error ||
-                  `Error HTTP ${xhr.status}`
+                resJson?.message ||
+                resJson?.error ||
+                `Error HTTP ${xhr.status}`
               )
             )
           );
@@ -1329,4 +1329,60 @@ export const guardarEvaluacionJurado = async (
     'POST',
     data
   );
+};
+// ======================================================
+// CONFIGURACIÓN DE LA APLICACIÓN
+// ======================================================
+
+/**
+ * Solicita a Laravel generar el respaldo completo
+ * de la base de datos.
+ */
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+
+export const generarRespaldoBD = async () => {
+  const headers = await getAuthHeaders();
+
+  const nombreArchivo = `respaldo_appcertamenes_${Date.now()}.sql`;
+  const destino = new File(Paths.document, nombreArchivo);
+
+  const archivo = await File.downloadFileAsync(
+    `${API}/configuracion/respaldo`,
+    destino,
+    { headers }
+  );
+
+  if (!archivo.exists || archivo.size === 0) {
+    throw new Error('El respaldo se descargó vacío.');
+  }
+
+  const disponible = await Sharing.isAvailableAsync();
+
+  if (disponible) {
+    await Sharing.shareAsync(archivo.uri, {
+      mimeType: 'application/sql',
+      dialogTitle: 'Guardar respaldo de AppCertamenes',
+      UTI: 'public.sql',
+    });
+  }
+
+  return {
+    uri: archivo.uri,
+    nombre: nombreArchivo,
+    size: archivo.size,
+  };
+};
+/**
+ * Elimina la información de la aplicación,
+ * conservando la cuenta del administrador autenticado.
+ *
+ * Requiere escribir exactamente: ELIMINAR TODO
+ */
+export const eliminarTodaLaInformacion = async (
+  confirmacion: string
+) => {
+  return peticion('/configuracion/eliminar-informacion', 'POST', {
+    confirmacion,
+  });
 };

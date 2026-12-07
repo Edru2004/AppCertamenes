@@ -319,7 +319,7 @@ function CustomDrawerContent({ navigation }: any) {
       );
 
     return unsubscribe;
-}, [navigation, tipoParam]);
+  }, [navigation, tipoParam]);
   /*
    * ==========================================
    * NAVEGACIÓN
@@ -767,6 +767,12 @@ function CustomDrawerContent({ navigation }: any) {
               irA('usuarios')
             }
           />
+          {/* CONFIGURACIÓN DE LA APP */}
+          <MenuItem
+            icon="settings-outline"
+            label="Configuración"
+            onPress={() => irA('configuracion')}
+          />
 
         </View>
 
@@ -908,16 +914,16 @@ export default function AdminLayout() {
           title: 'Inicio',
         }}
       />
-{/* RESULTADOS */}
-<Drawer.Screen
-  name="resultados"
-  options={{
-    title: 'Evaluaciones',
-    drawerItemStyle: {
-      display: 'none',
-    },
-  }}
-/>
+      {/* RESULTADOS */}
+      <Drawer.Screen
+        name="resultados"
+        options={{
+          title: 'Evaluaciones',
+          drawerItemStyle: {
+            display: 'none',
+          },
+        }}
+      />
       {/* SELECCIÓN */}
 
       <Drawer.Screen
@@ -1011,6 +1017,13 @@ export default function AdminLayout() {
         options={{
           title:
             'Usuarios',
+        }}
+      />
+      {/* CONFIGURACIÓN DE LA APP */}
+      <Drawer.Screen
+        name="configuracion"
+        options={{
+          title: 'Configuración',
         }}
       />
 
