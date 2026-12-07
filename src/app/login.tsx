@@ -132,7 +132,7 @@ export default function LoginScreen() {
         router.replace('/(admin)/seleccion' as any);
       } else if (esLider) {
         router.replace('/(lider)' as any);
-      }else if (esJurado) {
+      } else if (esJurado) {
         router.replace('/(jurado)' as any);
       } else if (esPersonalApoyo) {
         router.replace('/(personal-apoyo)' as any);
@@ -225,6 +225,15 @@ export default function LoginScreen() {
               </>
             )}
           </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.btnRegistro}
+            onPress={() => router.push('/registro' as never)}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.btnRegistroText}>
+              ¿No tienes cuenta? Crear cuenta
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* Pie de página */}
@@ -249,6 +258,19 @@ const styles = StyleSheet.create({
   headerSection: {
     alignItems: 'center',
     marginBottom: 25,
+
+  },
+
+  btnRegistro: {
+    marginTop: 18,
+    alignItems: 'center',
+    paddingVertical: 10,
+  },
+
+  btnRegistroText: {
+    color: '#002b45',
+    fontSize: 14,
+    fontWeight: '700',
   },
   logoCircle: {
     width: 80,

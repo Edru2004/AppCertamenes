@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Usa la IP de la computadora donde está corriendo Laravel.
 // El celular y la computadora deben estar en la misma red Wi-Fi.
-const API = 'http://192.168.1.136:8000/api';
+const API = 'http://192.168.1.195:8000/api';
 
 
 type Datos = Record<string, any> | FormData;
@@ -16,6 +16,25 @@ type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 type Modalidad = 'RALLY' | 'INNOVATEC';
 
+export type TipoSolicitudRegistro = 'Estudiante' | 'Docente' | 'Personal de apoyo';
+
+export type SolicitudRegistro = {
+  id: number;
+  nombre_completo: string;
+  correo: string;
+  tipo_solicitud: TipoSolicitudRegistro;
+  numero_control?: string | null;
+  carrera: string | null;
+  grado_semestre: string | null;
+  semestre?: number | null;
+  grupo: string | null;
+  estado: 'Pendiente' | 'Aprobada' | 'Rechazada';
+  fecha_solicitud: string;
+  fecha_resolucion: string | null;
+  revisada_por: number | null;
+  cuenta_usuario_id: number | null;
+  motivo_rechazo: string | null;
+};
 // ======================================================
 // HEADERS
 // ======================================================
@@ -327,6 +346,55 @@ export const loginUsuario = async (
 
   return data;
 };
+
+
+export type DatosRegistro = {
+  Nombre: string;
+  Nom?: string;
+  App?: string;
+  Apm?: string;
+  Correo: string;
+  Contrasena: string;
+  Contrasena_confirmation: string;
+  Tipo_solicitud: TipoSolicitudRegistro;
+  Numero_control?: string;
+  Carrera?: string;
+  Semestre?: number;
+  Grupo?: string;
+};
+
+export const crearSolicitudRegistro = async (
+  datos: DatosRegistro
+) => {
+  const res = await fetch(`${API}/solicitudes-registro`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(datos),
+  });
+
+  return leerRespuesta(res);
+};
+
+export const getSolicitudesRegistro = async () => {
+  const respuesta = await peticion('/solicitudes-registro');
+  return respuesta.solicitudes ?? [];
+};
+
+export const getSolicitudRegistro = async (id: number) => {
+  const respuesta = await peticion(`/solicitudes-registro/${id}`);
+  return respuesta.solicitud;
+};
+
+export const aprobarSolicitudRegistro = async (id: number) =>
+  peticion(`/solicitudes-registro/${id}/aprobar`, 'POST', {});
+
+export const rechazarSolicitudRegistro = async (
+  id: number,
+  motivo?: string
+) => peticion(`/solicitudes-registro/${id}/rechazar`, 'POST', { motivo });
 
 export const logoutUsuario = async () => {
 

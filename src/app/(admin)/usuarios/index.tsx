@@ -221,7 +221,7 @@ export default function UsuariosIndex() {
               Alert.alert(
                 'No se pudo eliminar',
                 error?.message ||
-                  'El usuario puede tener registros relacionados.'
+                'El usuario puede tener registros relacionados.'
               );
             }
           },
@@ -426,6 +426,36 @@ export default function UsuariosIndex() {
           Agregar nuevo usuario
         </Text>
       </TouchableOpacity>
+      {/* SOLICITUDES DE REGISTRO */}
+      <TouchableOpacity
+        style={styles.botonSolicitudes}
+        onPress={() => router.push('/(admin)/usuarios/solicitudes')}
+        activeOpacity={0.85}
+      >
+        <View style={styles.iconoSolicitudes}>
+          <Ionicons
+            name="person-add-outline"
+            size={23}
+            color="#FFFFFF"
+          />
+        </View>
+
+        <View style={styles.contenidoSolicitudes}>
+          <Text style={styles.tituloSolicitudes}>
+            Solicitudes de registro
+          </Text>
+
+          <Text style={styles.descripcionSolicitudes}>
+            Revisar, aprobar o rechazar nuevos usuarios
+          </Text>
+        </View>
+
+        <Ionicons
+          name="chevron-forward"
+          size={23}
+          color="#002B45"
+        />
+      </TouchableOpacity>
 
       {/* BUSCADOR */}
       <View style={styles.busqueda}>
@@ -617,6 +647,47 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#002B45',
     marginTop: 3,
+  },
+    botonSolicitudes: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: '#DCE5EC',
+    padding: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 15,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOpacity: 0.05,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 },
+  },
+
+  iconoSolicitudes: {
+    width: 47,
+    height: 47,
+    borderRadius: 13,
+    backgroundColor: '#002B45',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  contenidoSolicitudes: {
+    flex: 1,
+    marginLeft: 12,
+  },
+
+  tituloSolicitudes: {
+    color: '#002B45',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+
+  descripcionSolicitudes: {
+    color: '#64748B',
+    fontSize: 11,
+    marginTop: 4,
   },
 
   botonAgregar: {

@@ -9,6 +9,7 @@ export default function UsuariosLayout() {
     >
       <Stack.Screen name="index" />
       <Stack.Screen name="form" />
+      <Stack.Screen name="solicitudes" />
     </Stack>
   );
 }
