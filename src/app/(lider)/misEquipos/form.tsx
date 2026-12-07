@@ -45,6 +45,8 @@ const crearIntegranteVacio = (rol = 'Participante'): IntegranteState => ({
   Semestre: '',
 });
 
+const OPCIONES_ROL = ['Participante', 'Asesor'];
+
 const OPCIONES_SEXO = [
   { label: 'Femenino', value: 'F' },
   { label: 'Masculino', value: 'M' },
@@ -93,9 +95,6 @@ export default function EquipoFormScreen() {
   const [eliminarReporteActual, setEliminarReporteActual] = useState(false);
 
   const [certamenes, setCertamenes] = useState<any[]>([]);
-  const [todosLosDesafios, setTodosLosDesafios] = useState<any[]>([]);
-  const [todasLasCategorias, setTodasLasCategorias] = useState<any[]>([]);
-
   const [desafios, setDesafios] = useState<any[]>([]);
   const [categorias, setCategorias] = useState<any[]>([]);
 
@@ -200,8 +199,6 @@ export default function EquipoFormScreen() {
           const listaCateg = extraerLista(rCateg);
 
           setCertamenes(listaCert);
-          setTodosLosDesafios(listaDesaf);
-          setTodasLasCategorias(listaCateg);
 
           if (original) {
             setPaso(1);
@@ -220,11 +217,13 @@ export default function EquipoFormScreen() {
               setIntegrantes(
                 listaIntegrantes.map((i: any) => {
                   const sexoRaw = String(i.Sexo ?? i.sexo ?? 'F').toUpperCase();
+                  const rolRaw = String(i.Rol ?? i.rol ?? '').trim();
+                  const rolNormalizado = rolRaw.toLowerCase().includes('asesor') ? 'Asesor' : 'Participante';
                   return {
                     no_control: String(i.no_control ?? i.No_control ?? ''),
                     Nombre: String(i.Nombre ?? i.nombre ?? ''),
                     Carrera: String(i.Carrera ?? i.carrera ?? ''),
-                    Rol: String(i.Rol ?? i.rol ?? 'Participante'),
+                    Rol: rolNormalizado,
                     Sexo: sexoRaw.startsWith('M') ? 'M' : 'F',
                     Correo: String(i.Correo ?? i.correo ?? ''),
                     Semestre: String(i.Semestre ?? i.semestre ?? ''),
@@ -239,9 +238,9 @@ export default function EquipoFormScreen() {
           }
 
           const idCertDefecto = Number(
+            (idCertamenParam ? Number(idCertamenParam) : null) ??
             original?.Id_certamen ??
             original?.desafio?.Id_certamen ??
-            (idCertamenParam ? Number(idCertamenParam) : null) ??
             idCertamenDe(listaCert[0])
           );
 
@@ -263,24 +262,8 @@ export default function EquipoFormScreen() {
     }, [equipoParam, idCertamenParam, resetearFormulario])
   );
 
-  const seleccionarCertamen = (id: number) => {
-    const certObj = certamenes.find((c) => idCertamenDe(c) === Number(id));
-    const esInnovaNuevo = ['INNOVATEC', 'INNOVATECNM'].includes(
-      String(certObj?.Tipo ?? certObj?.tipo ?? '').toUpperCase()
-    );
-
-    setIdCertamen(id);
-    setIdDesafio(null);
-    setIdCategCertamen(null);
-    if (esInnovaNuevo) {
-      setVideo('');
-    }
-    setDesafios(todosLosDesafios.filter((d) => idCertamenDe(d) === Number(id)));
-    setCategorias(todasLasCategorias.filter((c) => idCertamenDe(c) === Number(id)));
-  };
-
   const agregarIntegrante = () => {
-    setIntegrantes([...integrantes, crearIntegranteVacio('Integrante')]);
+    setIntegrantes([...integrantes, crearIntegranteVacio('Participante')]);
   };
 
   const eliminarIntegrante = (idx: number) => {
@@ -303,7 +286,7 @@ export default function EquipoFormScreen() {
       return false;
     }
     if (!idDesafio || !idCategCertamen) {
-      mostrarResultado('Falta certamen / desafío', 'Selecciona el desafío y la categoría correspondientes.', false);
+      mostrarResultado('Falta desafío / categoría', 'Selecciona el desafío y la categoría correspondientes.', false);
       return false;
     }
     return true;
@@ -358,7 +341,6 @@ export default function EquipoFormScreen() {
       formData.append('Id_desafio', String(Number(idDesafio)));
       formData.append('Id_categCertamen', String(Number(idCategCertamen)));
 
-      // Solo enviar Video si NO es certamen InnovaTecNM
       if (!esCertamenInnova && video.trim()) {
         formData.append('Video', video.trim());
       }
@@ -384,7 +366,7 @@ export default function EquipoFormScreen() {
         if (ing.Carrera.trim()) {
           formData.append(`integrantes[${index}][Carrera]`, ing.Carrera.trim());
         }
-        formData.append(`integrantes[${index}][Rol]`, ing.Rol.trim() || 'Participante');
+        formData.append(`integrantes[${index}][Rol]`, ing.Rol || 'Participante');
         formData.append(`integrantes[${index}][Sexo]`, ing.Sexo === 'M' ? 'M' : 'F');
         if (ing.Correo.trim()) {
           formData.append(`integrantes[${index}][Correo]`, ing.Correo.trim());
@@ -445,6 +427,21 @@ export default function EquipoFormScreen() {
           </View>
           <Text style={styles.title}>{idEquipo ? 'Editar equipo' : 'Registro de nuevo equipo'}</Text>
 
+          {/* Etiqueta informativa del certamen elegido en index */}
+          {certamenSeleccionado && (
+            <View style={styles.certamenInfoPill}>
+              <Ionicons
+                name={esCertamenInnova ? 'bulb-outline' : 'trophy-outline'}
+                size={15}
+                color="#0369a1"
+              />
+              <Text style={styles.certamenInfoText}>
+                {certamenSeleccionado.Nombre ?? certamenSeleccionado.nombre} ·{' '}
+                {esCertamenInnova ? 'InnovaTecNM' : (certamenSeleccionado.Tipo ?? 'Rally')}
+              </Text>
+            </View>
+          )}
+
           <View style={styles.stepperContainer}>
             <View style={[styles.stepBadge, paso === 1 && styles.stepBadgeActive]}>
               <Text style={[styles.stepText, paso === 1 && styles.stepTextActive]}>1. Datos del Equipo</Text>
@@ -457,26 +454,7 @@ export default function EquipoFormScreen() {
 
           {paso === 1 && (
             <View>
-              <Text style={styles.sectionTitle}>1. Selecciona el certamen</Text>
-              <View style={styles.certamenesRow}>
-                {certamenes.map((cert) => {
-                  const id = idCertamenDe(cert);
-                  const activo = Number(idCertamen) === id;
-                  const innov = ['INNOVATEC', 'INNOVATECNM'].includes(String(cert.Tipo ?? cert.tipo ?? '').toUpperCase());
-                  return (
-                    <TouchableOpacity key={id} style={[styles.certamenCard, activo && styles.certamenActivo]} onPress={() => seleccionarCertamen(id)}>
-                      <Ionicons name={innov ? 'bulb-outline' : 'trophy-outline'} size={20} color={activo ? '#fff' : '#0369a1'} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.certamenNombre, activo && styles.textoActivo]}>{cert.Nombre ?? cert.nombre ?? `Certamen #${id}`}</Text>
-                        <Text style={[styles.certamenTipo, activo && styles.textoActivo]}>{innov ? 'InnovaTecNM' : (cert.Tipo ?? 'Rally')}</Text>
-                      </View>
-                      {activo ? <Ionicons name="checkmark-circle" size={18} color="#fff" /> : null}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              <Text style={styles.sectionTitle}>2. Información general</Text>
+              <Text style={styles.sectionTitle}>Información general</Text>
               <Text style={styles.label}>Nombre del equipo *</Text>
               <TextInput style={styles.input} placeholder="Ej. Innovadores ITSSMT" placeholderTextColor="#94a3b8" value={nombreEquipo} onChangeText={setNombreEquipo} />
 
@@ -498,7 +476,6 @@ export default function EquipoFormScreen() {
                 <Ionicons name="chevron-down" size={19} color="#64748b" />
               </TouchableOpacity>
 
-              {/* EL VIDEO SOLO SE PIDE SI NO ES INNOVATECNM */}
               {!esCertamenInnova && (
                 <>
                   <Text style={styles.label}>Enlace al video (opcional)</Text>
@@ -579,16 +556,31 @@ export default function EquipoFormScreen() {
                   <Text style={styles.labelSub}>Nombre completo *</Text>
                   <TextInput style={styles.inputSub} placeholder="Ej. Juan Pérez González" placeholderTextColor="#94a3b8" value={ing.Nombre} onChangeText={(t) => actualizarIntegrante(idx, 'Nombre', t)} />
 
-                  <View style={{ flexDirection: 'row', gap: 10 }}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.labelSub}>Rol</Text>
-                      <TextInput style={styles.inputSub} placeholder="Ej. Programador" placeholderTextColor="#94a3b8" value={ing.Rol} onChangeText={(t) => actualizarIntegrante(idx, 'Rol', t)} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.labelSub}>Semestre</Text>
-                      <TextInput style={styles.inputSub} placeholder="Ej. 8" keyboardType="numeric" placeholderTextColor="#94a3b8" value={ing.Semestre} onChangeText={(t) => actualizarIntegrante(idx, 'Semestre', t)} />
-                    </View>
+                  {/* SELECTOR DE ROL CON CÍRCULOS (RADIO BUTTONS) */}
+                  <Text style={styles.labelSub}>Rol *</Text>
+                  <View style={styles.radioGroup}>
+                    {OPCIONES_ROL.map((rolOpcion) => {
+                      const seleccionado = ing.Rol === rolOpcion;
+                      return (
+                        <TouchableOpacity
+                          key={rolOpcion}
+                          style={[styles.radioOption, seleccionado && styles.radioOptionSelected]}
+                          onPress={() => actualizarIntegrante(idx, 'Rol', rolOpcion)}
+                          activeOpacity={0.75}
+                        >
+                          <View style={[styles.radioCircle, seleccionado && styles.radioCircleSelected]}>
+                            {seleccionado && <View style={styles.radioDot} />}
+                          </View>
+                          <Text style={[styles.radioText, seleccionado && styles.radioTextSelected]}>
+                            {rolOpcion}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                   </View>
+
+                  <Text style={styles.labelSub}>Semestre</Text>
+                  <TextInput style={styles.inputSub} placeholder="Ej. 8" keyboardType="numeric" placeholderTextColor="#94a3b8" value={ing.Semestre} onChangeText={(t) => actualizarIntegrante(idx, 'Semestre', t)} />
 
                   <Text style={styles.labelSub}>Carrera</Text>
                   <TouchableOpacity
@@ -834,18 +826,24 @@ const styles = StyleSheet.create({
   loadingText: { marginTop: 10, color: '#334155' },
   headerIcon: { alignSelf: 'center', width: 58, height: 58, borderRadius: 18, backgroundColor: '#002b45', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   title: { textAlign: 'center', fontSize: 23, fontWeight: '800', color: '#002b45' },
+  certamenInfoPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    gap: 6,
+    backgroundColor: '#e0f2fe',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    marginTop: 8,
+  },
+  certamenInfoText: { fontSize: 12, fontWeight: '700', color: '#0369a1' },
   stepperContainer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, marginVertical: 16 },
   stepBadge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: '#e2e8f0' },
   stepBadgeActive: { backgroundColor: '#002b45' },
   stepText: { fontSize: 12, fontWeight: '700', color: '#64748b' },
   stepTextActive: { color: '#fff' },
-  sectionTitle: { fontSize: 15, color: '#002b45', fontWeight: '800', marginTop: 14, marginBottom: 10 },
-  certamenesRow: { gap: 10 },
-  certamenCard: { borderRadius: 12, backgroundColor: '#fff', borderColor: '#dbe3ee', borderWidth: 1, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 3 },
-  certamenActivo: { backgroundColor: '#002b45', borderColor: '#002b45' },
-  certamenNombre: { color: '#0f172a', fontSize: 14, fontWeight: '800' },
-  certamenTipo: { color: '#64748b', fontSize: 12, marginTop: 2 },
-  textoActivo: { color: '#fff' },
+  sectionTitle: { fontSize: 15, color: '#002b45', fontWeight: '800', marginTop: 8, marginBottom: 10 },
   selector: { minHeight: 48, borderRadius: 9, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#fff', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 9 },
   selectorText: { flex: 1, color: '#0f172a', fontSize: 13 },
   placeholder: { color: '#94a3b8' },
@@ -859,8 +857,45 @@ const styles = StyleSheet.create({
   cardIntegrante: { backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: '#e2e8f0', padding: 14, marginBottom: 12 },
   cardHeaderIntegrante: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#f1f5f9', paddingBottom: 8, marginBottom: 8 },
   cardTitleIntegrante: { fontSize: 14, fontWeight: '800', color: '#0369a1' },
-  labelSub: { fontSize: 11, color: '#475569', fontWeight: '700', marginTop: 6, marginBottom: 2 },
+  labelSub: { fontSize: 11, color: '#475569', fontWeight: '700', marginTop: 8, marginBottom: 4 },
   inputSub: { minHeight: 38, borderRadius: 7, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#f8fafc', paddingHorizontal: 10, fontSize: 13, color: '#0f172a' },
+  radioGroup: { flexDirection: 'row', gap: 10, marginTop: 2 },
+  radioOption: {
+    flex: 1,
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#f8fafc',
+  },
+  radioOptionSelected: {
+    borderColor: '#0369a1',
+    backgroundColor: '#f0f9ff',
+  },
+  radioCircle: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 2,
+    borderColor: '#94a3b8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioCircleSelected: {
+    borderColor: '#0369a1',
+  },
+  radioDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+    backgroundColor: '#0369a1',
+  },
+  radioText: { fontSize: 13, fontWeight: '600', color: '#475569' },
+  radioTextSelected: { color: '#0369a1', fontWeight: '800' },
   selectorSub: { minHeight: 40, borderRadius: 7, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#f8fafc', paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
   selectorSubText: { flex: 1, fontSize: 13, color: '#0f172a' },
   saveButton: { marginTop: 24, minHeight: 49, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, borderRadius: 10, backgroundColor: '#002b45' },
