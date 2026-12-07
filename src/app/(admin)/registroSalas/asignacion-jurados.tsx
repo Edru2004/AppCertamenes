@@ -57,6 +57,48 @@ const idSala = (item: Registro): number | null => {
 const nombreCertamen = (item: Registro) =>
   String(item.Nombre ?? item.nombre ?? 'Certamen sin nombre');
 
+const nombreCompletoJurado = (jurado: Registro) => {
+  const usuario = jurado.usuario ?? jurado.Usuario ?? jurado.persona ?? {};
+
+  const nombre =
+    jurado.Nombre ?? jurado.nombre ??
+    usuario.Nombre ?? usuario.nombre ??
+    jurado.Nombre_usuario ?? jurado.nombre_usuario ?? '';
+
+  const apellidoPaterno =
+    jurado.Apellido_paterno ?? jurado.ApellidoPaterno ??
+    jurado.apellido_paterno ?? usuario.Apellido_paterno ??
+    usuario.ApellidoPaterno ?? usuario.apellido_paterno ?? '';
+
+  const apellidoMaterno =
+    jurado.Apellido_materno ?? jurado.ApellidoMaterno ??
+    jurado.apellido_materno ?? usuario.Apellido_materno ??
+    usuario.ApellidoMaterno ?? usuario.apellido_materno ?? '';
+
+  return [nombre, apellidoPaterno, apellidoMaterno]
+    .map((parte) => String(parte ?? '').trim())
+    .filter(Boolean)
+    .join(' ') || 'Jurado sin nombre';
+};
+
+const nombreEncargadoSala = (sala: Registro | undefined) => {
+  if (!sala) return 'No disponible';
+  const encargado =
+    sala.encargado ?? sala.Encargado ?? sala.responsable ??
+    sala.Responsable ?? sala.nombre_encargado ?? sala.Nombre_encargado;
+
+  if (typeof encargado === 'string') return encargado;
+  if (encargado && typeof encargado === 'object') {
+    return [
+      encargado.Nombre ?? encargado.nombre,
+      encargado.Apellido_paterno ?? encargado.apellido_paterno,
+      encargado.Apellido_materno ?? encargado.apellido_materno,
+    ].filter(Boolean).join(' ') || 'No disponible';
+  }
+
+  return 'No disponible';
+};
+
 const esRally = (item: Registro) =>
   tipoCertamen(item) === 'RALLY';
 
@@ -223,6 +265,19 @@ export default function AsignacionJuradosScreen() {
   };
 
   // =========================================================
+  // EDITAR ASIGNACIÓN EXISTENTE
+  // =========================================================
+
+  const editarAsignacion = (jurado: Registro) => {
+    const id = Number(jurado.Id_jurado ?? jurado.id_jurado);
+    const sala = idSala(jurado);
+
+    setJuradoSeleccionado(id);
+    setSalaSeleccionada(sala);
+    setModalVisible(true);
+  };
+
+  // =========================================================
   // GUARDAR ASIGNACIÓN
   // =========================================================
 
@@ -340,13 +395,10 @@ export default function AsignacionJuradosScreen() {
       return 'Sin sala asignada';
     }
 
-    return (
-      salas.find(
-        (sala) =>
-          Number(sala.Id_sala) === id
-      )?.Nombre ||
-      'Sala no encontrada'
+    const sala = salas.find(
+      (item) => Number(item.Id_sala ?? item.id_sala) === id
     );
+    return sala?.Nombre ?? sala?.nombre ?? 'Sala no encontrada';
   };
 
   // =========================================================
@@ -706,54 +758,71 @@ export default function AsignacionJuradosScreen() {
                 }
                 style={styles.tarjeta}
               >
-                <Text
-                  style={styles.nombre}
-                >
-                  {jurado.Nombre_usuario ||
-                    jurado.Nombre ||
-                    'Jurado'}
+                <Text style={styles.nombre}>
+                  {nombreCompletoJurado(jurado)}
                 </Text>
 
-                <Text
-                  style={
-                    styles.descripcion
-                  }
-                >
-                  {jurado.Institucion ||
-                    'Sin institución'}
-                </Text>
+                <View style={styles.detalleDato}>
+                  <Ionicons name="trophy-outline" size={17} color="#0F766E" />
+                  <Text style={styles.detalleDatoTexto}>
+                    Certamen: {nombreCertamen(certamenActual ?? {})}
+                  </Text>
+                </View>
 
-                <Text
-                  style={styles.estado}
-                >
-                  {nombreSala(
-                    salaActual
-                  )}
-                </Text>
+                <View style={styles.detalleDato}>
+                  <Ionicons name="business-outline" size={17} color="#0F766E" />
+                  <Text style={styles.detalleDatoTexto}>
+                    Sala: {nombreSala(salaActual)}
+                  </Text>
+                </View>
 
-                {salaActual !== null && (
+                {salaActual !== null && (() => {
+                  const salaInfo = salas.find(
+                    (item) => Number(item.Id_sala ?? item.id_sala) === salaActual
+                  );
+                  const ubicacion =
+                    salaInfo?.Ubicacion ?? salaInfo?.ubicacion ??
+                    salaInfo?.Edificio ?? salaInfo?.edificio ?? 'Sin ubicación';
+
+                  return (
+                    <>
+                      <View style={styles.detalleDato}>
+                        <Ionicons name="location-outline" size={17} color="#0F766E" />
+                        <Text style={styles.detalleDatoTexto}>
+                          Ubicación: {ubicacion}
+                        </Text>
+                      </View>
+                      <View style={styles.detalleDato}>
+                        <Ionicons name="person-outline" size={17} color="#0F766E" />
+                        <Text style={styles.detalleDatoTexto}>
+                          Encargado: {nombreEncargadoSala(salaInfo)}
+                        </Text>
+                      </View>
+                    </>
+                  );
+                })()}
+
+                <View style={styles.botonesTarjeta}>
                   <TouchableOpacity
-                    style={
-                      styles.botonQuitar
-                    }
-                    onPress={() =>
-                      quitarSala(
-                        jurado
-                      )
-                    }
-                    disabled={
-                      guardando
-                    }
+                    style={styles.botonEditar}
+                    onPress={() => editarAsignacion(jurado)}
+                    disabled={guardando || salas.length === 0}
                   >
-                    <Text
-                      style={
-                        styles.textoBoton
-                      }
-                    >
-                      Quitar sala
-                    </Text>
+                    <Ionicons name="create-outline" size={17} color="#FFFFFF" />
+                    <Text style={styles.textoBoton}>Editar</Text>
                   </TouchableOpacity>
-                )}
+
+                  {salaActual !== null && (
+                    <TouchableOpacity
+                      style={styles.botonQuitar}
+                      onPress={() => quitarSala(jurado)}
+                      disabled={guardando}
+                    >
+                      <Ionicons name="unlink-outline" size={17} color="#FFFFFF" />
+                      <Text style={styles.textoBoton}>Quitar asignación</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
             );
           })
@@ -1215,6 +1284,37 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
 
+  detalleDato: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 9,
+  },
+
+  detalleDatoTexto: {
+    flex: 1,
+    color: '#475569',
+    fontSize: 14,
+  },
+
+  botonesTarjeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 16,
+  },
+
+  botonEditar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    backgroundColor: '#2563EB',
+    paddingVertical: 11,
+    paddingHorizontal: 15,
+    borderRadius: 10,
+  },
+
   vacio: {
     backgroundColor: '#FFFFFF',
     padding: 22,
@@ -1275,11 +1375,14 @@ const styles = StyleSheet.create({
   },
 
   botonQuitar: {
+    flexDirection: 'row',
+    gap: 7,
     backgroundColor: '#DC2626',
-    padding: 12,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
     borderRadius: 10,
     alignItems: 'center',
-    marginTop: 13,
+    justifyContent: 'center',
   },
 
   botonCancelar: {
