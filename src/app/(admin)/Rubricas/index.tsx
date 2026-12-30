@@ -225,7 +225,7 @@ export default function RubricasIndexScreen() {
 
       setIdCategoriaSel(idCategoriaRef.current);
 
-      await cargarCriterios(idCategoriaRef.current, false);
+      await cargarCriterios(idCategoriaRef.current, false, tipoEvaluacion);
 
     } catch (error: any) {
 
@@ -240,10 +240,7 @@ export default function RubricasIndexScreen() {
     }
 
     // Los refs conservan las selecciones al regresar a esta pantalla.
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-
-  }, []);
+  }, [tipoEvaluacion]);
 
   useFocusEffect(useCallback(() => { void cargarDatos(); }, [cargarDatos]));
 
@@ -281,6 +278,13 @@ export default function RubricasIndexScreen() {
     await cargarCriterios(siguienteIdCategoria, true);
 
   };
+  const seleccionarCategoriaCertamen = async (id: number) => {
+    idCategoriaRef.current = id;
+    setIdCategoriaSel(id);
+    setCriterios([]);
+    await cargarCriterios(id, true, tipoEvaluacion);
+  };
+
   const seleccionarTipoEvaluacion = async (tipo: 'SALA' | 'STAND') => {
     if (tipo === tipoEvaluacion) return;
 
@@ -624,6 +628,7 @@ export default function RubricasIndexScreen() {
                   id: '',
                   idCategoria_r: String(idCategoriaSel),
                   idCertamen: String(idCertamenSel),
+                  tipoEvaluacion,
                   pregunta: '',
                   valor_maximo: '',
                   nuevo: String(Date.now()),

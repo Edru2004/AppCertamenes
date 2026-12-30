@@ -850,6 +850,16 @@ export const getRubricas = async (
   return peticion(await rutaConModalidad(ruta));
 };
 
+export const crearRubrica = async (
+  data: Datos
+) => {
+  return peticion(
+    '/rubricas',
+    'POST',
+    data
+  );
+};
+
 export const actualizarRubrica = async (
   id: number,
   data: Datos

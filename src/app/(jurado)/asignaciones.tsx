@@ -560,6 +560,8 @@ export default function JuradoAsignaciones() {
           const idEquipo = obtenerIdEquipo(asignacion);
           const evaluadoSALA = estaEvaluado(asignacion, 'SALA');
           const evaluadoSTAND = estaEvaluado(asignacion, 'STAND');
+          // El estado general solo se considera completo cuando ambas evaluaciones están realizadas.
+          const yaEvaluado = evaluadoSALA && evaluadoSTAND;
 
           return (
             <View
@@ -568,17 +570,23 @@ export default function JuradoAsignaciones() {
             >
               {/* CABECERA */}
               <View style={styles.cardHeader}>
-                <View style={styles.teamIcon}>
-                  <Ionicons name="people" size={29} color="#FFFFFF" />
+                <View style={styles.teamMainInfo}>
+                  <View style={styles.teamIcon}>
+                    <Ionicons name="people" size={29} color="#FFFFFF" />
+                  </View>
+
+                  <View style={styles.teamInfo}>
+                    <Text style={styles.teamLabel}>EQUIPO ASIGNADO</Text>
+                    <Text style={styles.teamName} numberOfLines={2}>
+                      {nombreEquipo(asignacion)}
+                    </Text>
+                    <Text style={styles.certamen} numberOfLines={2}>
+                      {nombreCertamen(asignacion)}
+                    </Text>
+                  </View>
                 </View>
 
-                <View style={styles.teamInfo}>
-                  <Text style={styles.teamLabel}>EQUIPO ASIGNADO</Text>
-                  <Text style={styles.teamName}>{nombreEquipo(asignacion)}</Text>
-                  <Text style={styles.certamen}>{nombreCertamen(asignacion)}</Text>
-                </View>
-
-                {/* BADGE DINÁMICO */}
+                {/* ESTADO INDEPENDIENTE DE SALA Y STAND */}
                 <View
                   style={[
                     styles.pendingBadge,
@@ -591,7 +599,7 @@ export default function JuradoAsignaciones() {
                       yaEvaluado && styles.completedText,
                     ]}
                   >
-                    {`SALA: ${evaluadoSALA ? 'Evaluado' : 'Pendiente'} · STAND: ${evaluadoSTAND ? 'Evaluado' : 'Pendiente'}`}
+                    {`SALA: ${evaluadoSALA ? 'Evaluado' : 'Pendiente'}  ·  STAND: ${evaluadoSTAND ? 'Evaluado' : 'Pendiente'}`}
                   </Text>
                 </View>
               </View>
@@ -730,10 +738,10 @@ export default function JuradoAsignaciones() {
                   >
                     <Ionicons
                       name={evaluadoSALA ? 'checkmark-done-outline' : 'create-outline'}
-                      size={17}
+                      size={18}
                       color="#FFFFFF"
                     />
-                    <Text style={styles.evaluateButtonText}>
+                    <Text style={styles.evaluateButtonText} numberOfLines={1} adjustsFontSizeToFit>
                       {evaluadoSALA ? 'Ver SALA' : 'Evaluar SALA'}
                     </Text>
                   </TouchableOpacity>
@@ -748,10 +756,10 @@ export default function JuradoAsignaciones() {
                   >
                     <Ionicons
                       name={evaluadoSTAND ? 'checkmark-done-outline' : 'create-outline'}
-                      size={17}
+                      size={18}
                       color="#FFFFFF"
                     />
-                    <Text style={styles.evaluateButtonText}>
+                    <Text style={styles.evaluateButtonText} numberOfLines={1} adjustsFontSizeToFit>
                       {evaluadoSTAND ? 'Ver STAND' : 'Evaluar STAND'}
                     </Text>
                   </TouchableOpacity>
@@ -1125,8 +1133,16 @@ const styles = StyleSheet.create({
 
   cardHeader: {
     padding: 17,
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 13,
+  },
+
+  teamMainInfo: {
     flexDirection: 'row',
     alignItems: 'center',
+    width: '100%',
+    gap: 12,
   },
 
   teamIcon: {
@@ -1140,7 +1156,7 @@ const styles = StyleSheet.create({
 
   teamInfo: {
     flex: 1,
-    marginLeft: 12,
+    minWidth: 0,
   },
 
   teamLabel: {
@@ -1152,9 +1168,10 @@ const styles = StyleSheet.create({
 
   teamName: {
     color: '#0F172A',
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: '800',
-    marginTop: 2,
+    marginTop: 3,
+    flexShrink: 1,
   },
 
   certamen: {
@@ -1164,16 +1181,19 @@ const styles = StyleSheet.create({
   },
 
   pendingBadge: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
     backgroundColor: '#FFF7ED',
     borderRadius: 20,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
   },
 
   pendingText: {
     color: '#EA580C',
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '900',
+    flexShrink: 1,
   },
 
   // ========================================================
@@ -1213,13 +1233,13 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#F1F5F9',
     padding: 14,
-    flexDirection: 'row',
+    flexDirection: 'column',
     gap: 10,
   },
 
   viewButton: {
-    flex: 1,
-    minHeight: 45,
+    width: '100%',
+    minHeight: 46,
     borderRadius: 11,
     borderWidth: 1,
     borderColor: '#BFDBFE',
@@ -1247,27 +1267,31 @@ const styles = StyleSheet.create({
   },
 
   evaluationTypes: {
-    flex: 1.8,
+    width: '100%',
     flexDirection: 'row',
-    gap: 6,
+    gap: 9,
   },
 
   evaluateTypeButton: {
     flex: 1,
-    minHeight: 45,
+    minWidth: 0,
+    minHeight: 48,
     borderRadius: 11,
     backgroundColor: '#2563EB',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 5,
+    paddingHorizontal: 8,
+    gap: 5,
   },
 
   evaluateButtonText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
-    marginLeft: 6,
+    marginLeft: 2,
+    flexShrink: 1,
+    textAlign: 'center',
   },
 
   completedBadge: {
