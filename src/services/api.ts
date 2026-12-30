@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Usa la IP de la computadora donde está corriendo Laravel.
 // El celular y la computadora deben estar en la misma red Wi-Fi.
-const API = 'http://10.2.40.43:8000/api';
+const API = 'http://192.168.1.127:8000/api';
 
 
 type Datos = Record<string, any> | FormData;
@@ -840,28 +840,14 @@ export const eliminarCategoriaRubrica = async (
 // ======================================================
 
 export const getRubricas = async (
-  idCategoria: number
+  idCategoria: number,
+  tipoEvaluacion: 'SALA' | 'STAND' = 'SALA'
 ) => {
-
   const ruta =
-    `/rubricas?id_categoria=${encodeURIComponent(
-      idCategoria
-    )}`;
+    `/rubricas?id_categoria=${encodeURIComponent(String(idCategoria))}` +
+    `&tipo_evaluacion=${encodeURIComponent(tipoEvaluacion)}`;
 
-  return peticion(
-    await rutaConModalidad(ruta)
-  );
-};
-
-export const crearRubrica = async (
-  data: Datos
-) => {
-
-  return peticion(
-    '/rubricas',
-    'POST',
-    data
-  );
+  return peticion(await rutaConModalidad(ruta));
 };
 
 export const actualizarRubrica = async (
@@ -1304,18 +1290,22 @@ export const getMisEquiposJurado = async () => {
 // JURADO - EVALUACIÓN
 // ======================================================
 
-export const getFormularioEvaluacion = async (
-  idEquipo: number
-) => {
+export type TipoEvaluacionJurado = 'SALA' | 'STAND';
 
-  return peticion(
-    `/jurado/evaluacion/${idEquipo}`
-  );
+export const getFormularioEvaluacion = async (
+  idEquipo: number,
+  tipoEvaluacion: TipoEvaluacionJurado = 'SALA'
+) => {
+  const ruta =
+    `/jurado/evaluacion/${idEquipo}?tipo_evaluacion=${encodeURIComponent(tipoEvaluacion)}`;
+
+  return peticion(await rutaConModalidad(ruta));
 };
 
 export const guardarEvaluacionJurado = async (
   data: {
     Id_equipo: number;
+    Tipo_evaluacion: TipoEvaluacionJurado;
     Comentarios?: string;
     respuestas: {
       Id_rubrica: number;

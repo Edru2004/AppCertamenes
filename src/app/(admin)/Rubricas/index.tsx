@@ -84,7 +84,7 @@ export default function RubricasIndexScreen() {
   const [idCertamenSel, setIdCertamenSel] = useState<number | null>(null);
 
   const [idCategoriaSel, setIdCategoriaSel] = useState<number | null>(null);
-
+  const [tipoEvaluacion, setTipoEvaluacion] = useState<'SALA' | 'STAND'>('SALA');
   const idCertamenRef = useRef<number | null>(null);
 
   const idCategoriaRef = useRef<number | null>(null);
@@ -122,44 +122,33 @@ export default function RubricasIndexScreen() {
 
   };
 
-  const cargarCriterios = async (idCategoria: number | null, mostrarCarga = true) => {
-
+  const cargarCriterios = async (
+    idCategoria: number | null,
+    mostrarCarga = true,
+    tipo: 'SALA' | 'STAND' = tipoEvaluacion
+  ) => {
     if (!idCategoria || !Number.isFinite(Number(idCategoria)) || Number(idCategoria) <= 0) {
-
       setCriterios([]);
-
       return;
-
     }
 
     try {
-
       if (mostrarCarga) setCargandoCriterios(true);
 
-      const respuesta = await getRubricas(Number(idCategoria));
+      const respuesta = await getRubricas(Number(idCategoria), tipo);
 
       setCriterios(obtenerLista(respuesta));
-
     } catch (error: any) {
-
       setCriterios([]);
 
       abrirResultado(
-
         'No se pudieron cargar los criterios',
-
-        error?.message || 'No se pudo obtener la rúbrica de la categoría seleccionada.',
-
-        false,
-
+        error?.message || 'No se pudo obtener la rúbrica seleccionada.',
+        false
       );
-
     } finally {
-
       if (mostrarCarga) setCargandoCriterios(false);
-
     }
-
   };
 
   const cargarDatos = useCallback(async () => {
@@ -292,15 +281,13 @@ export default function RubricasIndexScreen() {
     await cargarCriterios(siguienteIdCategoria, true);
 
   };
+  const seleccionarTipoEvaluacion = async (tipo: 'SALA' | 'STAND') => {
+    if (tipo === tipoEvaluacion) return;
 
-  const seleccionarCategoriaCertamen = async (id: number) => {
+    setTipoEvaluacion(tipo);
+    setCriterios([]);
 
-    idCategoriaRef.current = id;
-
-    setIdCategoriaSel(id);
-
-    await cargarCriterios(id, true);
-
+    await cargarCriterios(idCategoriaSel, true, tipo);
   };
 
   const abrirConfirmacionEliminar = (item: any) => {
@@ -554,7 +541,65 @@ export default function RubricasIndexScreen() {
           </ScrollView>
 
         )}
+        <View style={styles.tipoEvaluacionContainer}>
+          <Text style={styles.tipoEvaluacionTitulo}>
+            Tipo de evaluación
+          </Text>
 
+          <View style={styles.tipoEvaluacionOpciones}>
+            <TouchableOpacity
+              style={[
+                styles.tipoEvaluacionBoton,
+                tipoEvaluacion === 'SALA' && styles.tipoEvaluacionActivo,
+              ]}
+              onPress={() => void seleccionarTipoEvaluacion('SALA')}
+              disabled={cargandoCriterios || eliminando}
+            >
+              <Ionicons
+                name="business-outline"
+                size={18}
+                color={tipoEvaluacion === 'SALA' ? '#fff' : '#475569'}
+              />
+              <Text
+                style={[
+                  styles.tipoEvaluacionTexto,
+                  tipoEvaluacion === 'SALA' && styles.tipoEvaluacionTextoActivo,
+                ]}
+              >
+                SALA
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.tipoEvaluacionBoton,
+                tipoEvaluacion === 'STAND' && styles.tipoEvaluacionActivo,
+              ]}
+              onPress={() => void seleccionarTipoEvaluacion('STAND')}
+              disabled={cargandoCriterios || eliminando}
+            >
+              <Ionicons
+                name="storefront-outline"
+                size={18}
+                color={tipoEvaluacion === 'STAND' ? '#fff' : '#475569'}
+              />
+              <Text
+                style={[
+                  styles.tipoEvaluacionTexto,
+                  tipoEvaluacion === 'STAND' && styles.tipoEvaluacionTextoActivo,
+                ]}
+              >
+                STAND
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.tipoEvaluacionDescripcion}>
+            {tipoEvaluacion === 'SALA'
+              ? 'Estás administrando los criterios correspondientes a la evaluación en sala.'
+              : 'Estás administrando los criterios correspondientes a la evaluación en stand.'}
+          </Text>
+        </View>
         <View style={styles.panelHeader}>
 
           <View style={styles.panelInfo}>
@@ -641,7 +686,12 @@ export default function RubricasIndexScreen() {
                         pathname: '/Rubricas/form' as any,
                         params: {
                           id:
-                            String(id), idCategoria_r: String(idCategoriaSel), idCertamen: String(idCertamenSel), pregunta, valor_maximo: String(valor)
+                            String(id),
+                          idCategoria_r: String(idCategoriaSel),
+                          idCertamen: String(idCertamenSel),
+                          tipoEvaluacion,
+                          pregunta,
+                          valor_maximo: String(valor)
                         }
                       })} disabled={eliminando}>
 
@@ -953,5 +1003,60 @@ const styles = StyleSheet.create({
   loadingTitle: { color: '#002b45', fontSize: 17, fontWeight: '800', textAlign: 'center' },
 
   loadingSubtitle: { color: '#64748b', fontSize: 12, lineHeight: 18, textAlign: 'center' },
+  tipoEvaluacionContainer: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    padding: 14,
+    marginTop: 8,
+    marginBottom: 12,
+  },
 
+  tipoEvaluacionTitulo: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#1e293b',
+    marginBottom: 10,
+  },
+
+  tipoEvaluacionOpciones: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+
+  tipoEvaluacionBoton: {
+    flex: 1,
+    minHeight: 43,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#f8fafc',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+
+  tipoEvaluacionActivo: {
+    backgroundColor: '#0369a1',
+    borderColor: '#0369a1',
+  },
+
+  tipoEvaluacionTexto: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#475569',
+  },
+
+  tipoEvaluacionTextoActivo: {
+    color: '#ffffff',
+  },
+
+  tipoEvaluacionDescripcion: {
+    fontSize: 11,
+    color: '#64748b',
+    lineHeight: 17,
+    marginTop: 9,
+  },
 });

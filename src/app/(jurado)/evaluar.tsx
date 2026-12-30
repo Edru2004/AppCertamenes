@@ -47,6 +47,12 @@ export default function EvaluarEquipo() {
 
   const idEquipo = String(params?.idEquipo || '');
   const nombreEquipo = String(params?.nombreEquipo || 'Equipo');
+  const tipoInicial = String(
+    params?.tipoEvaluacion || params?.tipo_evaluacion || 'SALA'
+  ).toUpperCase();
+  const [tipoEvaluacion, setTipoEvaluacion] = useState<'SALA' | 'STAND'>(
+    tipoInicial === 'STAND' ? 'STAND' : 'SALA'
+  );
 
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
@@ -71,7 +77,7 @@ export default function EvaluarEquipo() {
 
   useEffect(() => {
     cargarFormulario();
-  }, [idEquipo]);
+  }, [idEquipo, tipoEvaluacion]);
 
   const cargarFormulario = async () => {
     try {
@@ -90,7 +96,10 @@ export default function EvaluarEquipo() {
       setCategorias([]);
       setEquipo(null);
 
-      const respuesta = await getFormularioEvaluacion(Number(idEquipo));
+      const respuesta = await getFormularioEvaluacion(
+        Number(idEquipo),
+        tipoEvaluacion
+      );
 
       setEquipo(respuesta?.equipo || null);
 
@@ -129,9 +138,11 @@ export default function EvaluarEquipo() {
         const puntosEjecutivos = totalGuardado - subtotalRubrica;
 
         if (
-          puntosEjecutivos === 2 ||
-          puntosEjecutivos === 5 ||
-          puntosEjecutivos === 8
+          tipoEvaluacion === 'SALA' &&
+          puntosEjecutivos >= 2 &&
+          (puntosEjecutivos === 2 ||
+            puntosEjecutivos === 5 ||
+            puntosEjecutivos === 8)
         ) {
           setEvaluacionEjecutiva(puntosEjecutivos);
         } else {
@@ -325,6 +336,7 @@ export default function EvaluarEquipo() {
       // DATOS QUE SE ENVÍAN A LARAVEL
       const datos: any = {
         Id_equipo: Number(idEquipo),
+        Tipo_evaluacion: tipoEvaluacion,
         Comentarios: comentarios.trim(),
         respuestas: respuestasArray,
       };
@@ -403,7 +415,9 @@ export default function EvaluarEquipo() {
   };
 
   const esInnovatecEjecutivo =
-    tipoCertamen === 'INNOVATEC' && calcularMaximoRubrica() === 92;
+    tipoEvaluacion === 'SALA' &&
+    tipoCertamen === 'INNOVATEC' &&
+    calcularMaximoRubrica() === 92;
 
   const calcularTotal = () => {
     let total = 0;
@@ -622,7 +636,64 @@ export default function EvaluarEquipo() {
         {/* TÍTULO RÚBRICA                                     */}
         {/* ================================================== */}
 
-        <Text style={styles.sectionTitle}>Rúbrica de evaluación</Text>
+        <View style={styles.evaluationTypeCard}>
+          <Text style={styles.evaluationTypeLabel}>TIPO DE EVALUACIÓN</Text>
+          <Text style={styles.evaluationTypeDescription}>
+            Selecciona la rúbrica que corresponde a la participación del equipo.
+          </Text>
+          <View style={styles.evaluationTypeOptions}>
+            <TouchableOpacity
+              style={[
+                styles.evaluationTypeButton,
+                tipoEvaluacion === 'SALA' && styles.evaluationTypeButtonActive,
+              ]}
+              disabled={guardando || tipoEvaluacion === 'SALA'}
+              onPress={() => setTipoEvaluacion('SALA')}
+              activeOpacity={0.85}
+            >
+              <Ionicons
+                name="business-outline"
+                size={18}
+                color={tipoEvaluacion === 'SALA' ? '#FFFFFF' : '#0879AD'}
+              />
+              <Text
+                style={[
+                  styles.evaluationTypeButtonText,
+                  tipoEvaluacion === 'SALA' && styles.evaluationTypeButtonTextActive,
+                ]}
+              >
+                SALA
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[
+                styles.evaluationTypeButton,
+                tipoEvaluacion === 'STAND' && styles.evaluationTypeButtonActive,
+              ]}
+              disabled={guardando || tipoEvaluacion === 'STAND'}
+              onPress={() => setTipoEvaluacion('STAND')}
+              activeOpacity={0.85}
+            >
+              <Ionicons
+                name="storefront-outline"
+                size={18}
+                color={tipoEvaluacion === 'STAND' ? '#FFFFFF' : '#0879AD'}
+              />
+              <Text
+                style={[
+                  styles.evaluationTypeButtonText,
+                  tipoEvaluacion === 'STAND' && styles.evaluationTypeButtonTextActive,
+                ]}
+              >
+                STAND
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <Text style={styles.sectionTitle}>
+          Rúbrica de evaluación — {tipoEvaluacion}
+        </Text>
 
         <Text style={styles.description}>
           {evaluacionExistente
@@ -971,6 +1042,55 @@ export default function EvaluarEquipo() {
 // ============================================================
 
 const styles = StyleSheet.create({
+  evaluationTypeCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: '#DBE3EE',
+    padding: 15,
+    marginBottom: 18,
+  },
+  evaluationTypeLabel: {
+    color: '#063B52',
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
+  evaluationTypeDescription: {
+    color: '#64748B',
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 5,
+  },
+  evaluationTypeOptions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 13,
+  },
+  evaluationTypeButton: {
+    flex: 1,
+    minHeight: 45,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    backgroundColor: '#F0F9FF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  evaluationTypeButtonActive: {
+    backgroundColor: '#063B52',
+    borderColor: '#063B52',
+  },
+  evaluationTypeButtonText: {
+    color: '#0879AD',
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  evaluationTypeButtonTextActive: {
+    color: '#FFFFFF',
+  },
   page: {
     flex: 1,
     backgroundColor: '#F1F5F9',

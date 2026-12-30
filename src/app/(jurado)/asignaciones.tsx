@@ -31,15 +31,9 @@ export default function JuradoAsignaciones() {
   // ==========================================================
   // VERIFICAR SI YA FUE EVALUADO
   // ==========================================================
-  const estaEvaluado = (asignacion: any): boolean => {
-    // Ajusta o deja estas validaciones según lo que devuelva tu endpoint de Laravel
-    if (typeof asignacion?.evaluado === 'boolean') return asignacion.evaluado;
-    if (asignacion?.evaluado === 1 || asignacion?.evaluado === '1') return true;
-    if (asignacion?.evaluacion !== null && asignacion?.evaluacion !== undefined) return true;
-    if (String(asignacion?.Estado || asignacion?.estado || '').toLowerCase() === 'evaluado') return true;
-    if (String(asignacion?.Estado || asignacion?.estado || '').toLowerCase() === 'completado') return true;
-
-    return false;
+  const estaEvaluado = (asignacion: any, tipo: 'SALA' | 'STAND'): boolean => {
+    const campo = tipo === 'SALA' ? 'evaluadoSALA' : 'evaluadoSTAND';
+    return asignacion?.[campo] === true;
   };
 
   // ==========================================================
@@ -223,14 +217,23 @@ export default function JuradoAsignaciones() {
           if (!idEq) return { ...asignacion, evaluado: false };
 
           try {
-            const formResp = await getFormularioEvaluacion(Number(idEq));
-            const yaTieneEvaluacion = Boolean(formResp?.evaluacion);
+            const [formSala, formStand] = await Promise.all([
+              getFormularioEvaluacion(Number(idEq), 'SALA'),
+              getFormularioEvaluacion(Number(idEq), 'STAND'),
+            ]);
+
             return {
               ...asignacion,
-              evaluado: yaTieneEvaluacion,
+              evaluadoSALA: Boolean(formSala?.evaluacion),
+              evaluadoSTAND: Boolean(formStand?.evaluacion),
             };
-          } catch {
-            return { ...asignacion, evaluado: false };
+          } catch (err) {
+            console.log('No se pudo consultar el estado de evaluación:', err);
+            return {
+              ...asignacion,
+              evaluadoSALA: false,
+              evaluadoSTAND: false,
+            };
           }
         })
       );
@@ -273,7 +276,8 @@ export default function JuradoAsignaciones() {
   // ==========================================================
 
   const evaluarEquipo = (
-    asignacion: any
+    asignacion: any,
+    tipoEvaluacion: 'SALA' | 'STAND'
   ) => {
     const idEquipo =
       obtenerIdEquipo(asignacion);
@@ -305,6 +309,7 @@ export default function JuradoAsignaciones() {
       params: {
         idEquipo: String(idEquipo),
         nombreEquipo: nombreEquipo(asignacion),
+        tipoEvaluacion,
       },
     });
   };
@@ -553,7 +558,8 @@ export default function JuradoAsignaciones() {
 
         {asignaciones.map((asignacion, index) => {
           const idEquipo = obtenerIdEquipo(asignacion);
-          const yaEvaluado = estaEvaluado(asignacion); // <--- Evaluamos el estado
+          const evaluadoSALA = estaEvaluado(asignacion, 'SALA');
+          const evaluadoSTAND = estaEvaluado(asignacion, 'STAND');
 
           return (
             <View
@@ -585,7 +591,7 @@ export default function JuradoAsignaciones() {
                       yaEvaluado && styles.completedText,
                     ]}
                   >
-                    {yaEvaluado ? 'Evaluado' : 'Pendiente'}
+                    {`SALA: ${evaluadoSALA ? 'Evaluado' : 'Pendiente'} · STAND: ${evaluadoSTAND ? 'Evaluado' : 'Pendiente'}`}
                   </Text>
                 </View>
               </View>
@@ -713,23 +719,43 @@ export default function JuradoAsignaciones() {
                   <Text style={styles.viewButtonText}>Ver equipo</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={[
-                    styles.evaluateButton,
-                    yaEvaluado && styles.evaluatedButton,
-                  ]}
-                  onPress={() => evaluarEquipo(asignacion)}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons
-                    name={yaEvaluado ? 'checkmark-done-outline' : 'create-outline'}
-                    size={20}
-                    color="#FFFFFF"
-                  />
-                  <Text style={styles.evaluateButtonText}>
-                    {yaEvaluado ? 'Ver evaluación' : 'Evaluar equipo'}
-                  </Text>
-                </TouchableOpacity>
+                <View style={styles.evaluationTypes}>
+                  <TouchableOpacity
+                    style={[
+                      styles.evaluateTypeButton,
+                      evaluadoSALA && styles.evaluatedButton,
+                    ]}
+                    onPress={() => evaluarEquipo(asignacion, 'SALA')}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons
+                      name={evaluadoSALA ? 'checkmark-done-outline' : 'create-outline'}
+                      size={17}
+                      color="#FFFFFF"
+                    />
+                    <Text style={styles.evaluateButtonText}>
+                      {evaluadoSALA ? 'Ver SALA' : 'Evaluar SALA'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.evaluateTypeButton,
+                      evaluadoSTAND && styles.evaluatedButton,
+                    ]}
+                    onPress={() => evaluarEquipo(asignacion, 'STAND')}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons
+                      name={evaluadoSTAND ? 'checkmark-done-outline' : 'create-outline'}
+                      size={17}
+                      color="#FFFFFF"
+                    />
+                    <Text style={styles.evaluateButtonText}>
+                      {evaluadoSTAND ? 'Ver STAND' : 'Evaluar STAND'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
 
               {/* ==========================================
@@ -1218,6 +1244,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  evaluationTypes: {
+    flex: 1.8,
+    flexDirection: 'row',
+    gap: 6,
+  },
+
+  evaluateTypeButton: {
+    flex: 1,
+    minHeight: 45,
+    borderRadius: 11,
+    backgroundColor: '#2563EB',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5,
   },
 
   evaluateButtonText: {

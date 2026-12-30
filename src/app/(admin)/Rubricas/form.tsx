@@ -75,6 +75,11 @@ export default function RubricaFormScreen() {
   const preguntaParam = primerValor(params.pregunta);
   const valorParam = primerValor(params.valor_maximo);
   const nuevoParam = primerValor(params.nuevo);
+  const tipoEvaluacionParam = primerValor(params.tipoEvaluacion);
+  const tipoEvaluacion: 'SALA' | 'STAND' =
+    String(tipoEvaluacionParam ?? 'SALA').trim().toUpperCase() === 'STAND'
+      ? 'STAND'
+      : 'SALA';
 
   const editId =
     editIdParam != null && String(editIdParam).trim()
@@ -378,6 +383,7 @@ export default function RubricaFormScreen() {
     try {
       const payload = {
         Id_categCertamen: Number(idCategoria),
+        Tipo_evaluacion: tipoEvaluacion,
         pregunta: preguntaGuardada,
         valor_maximo: valor,
       };
@@ -474,8 +480,7 @@ export default function RubricaFormScreen() {
           </Text>
 
           <Text style={styles.subtitle}>
-            El criterio quedará ligado exclusivamente
-            a la categoría del certamen seleccionada.
+            El criterio quedará ligado a la categoría del certamen y al tipo de evaluación seleccionado.
           </Text>
         </View>
 
@@ -560,6 +565,40 @@ export default function RubricaFormScreen() {
                 <Text style={styles.parentValue}>
                   {nombreCategoria}
                 </Text>
+
+                <Text
+                  style={[
+                    styles.parentLabel,
+                    { marginTop: 11 },
+                  ]}
+                >
+                  Tipo de evaluación
+                </Text>
+
+                <View
+                  style={[
+                    styles.typeBadge,
+                    tipoEvaluacion === 'SALA'
+                      ? styles.rallyBadge
+                      : styles.innovatecBadge,
+                  ]}
+                >
+                  <Ionicons
+                    name={tipoEvaluacion === 'SALA' ? 'business-outline' : 'storefront-outline'}
+                    size={13}
+                    color={tipoEvaluacion === 'SALA' ? '#854d0e' : '#075985'}
+                  />
+                  <Text
+                    style={[
+                      styles.typeBadgeText,
+                      tipoEvaluacion === 'SALA'
+                        ? styles.rallyText
+                        : styles.innovatecText,
+                    ]}
+                  >
+                    {tipoEvaluacion}
+                  </Text>
+                </View>
               </View>
             </View>
 
@@ -704,7 +743,7 @@ export default function RubricaFormScreen() {
             <Text style={styles.modalMessage}>
               {editId
                 ? 'Se actualizará la información de este criterio.'
-                : `Se guardará el criterio en ${nombreCertamen}, dentro de “${nombreCategoria}”.`}
+                : `Se guardará el criterio en ${nombreCertamen}, dentro de “${nombreCategoria}”, para evaluación ${tipoEvaluacion}.`}
             </Text>
 
             <View style={styles.summaryBox}>
